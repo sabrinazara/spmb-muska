@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { API_ENDPOINTS, API_BASE_URL, getAuthHeaders, getAuthToken } from '@/lib/api';
 import { cmsToast, useToast } from '@/components/ToastProvider';
+import Pagination from '@/components/Pagination';
 
 interface KBItem {
     id: string;
@@ -39,6 +40,12 @@ export default function KnowledgeBaseManagementPage() {
     const [kategori, setKategori] = useState('Brosur');
     const [deskripsi, setDeskripsi] = useState('');
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+
+    // Pagination State (Maksimal 10 Dokumen per Halaman)
+    const ITEMS_PER_PAGE = 10;
+    const [currentPage, setCurrentPage] = useState(1);
+    const totalPages = Math.max(1, Math.ceil(items.length / ITEMS_PER_PAGE));
+    const currentItems = items.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
     const fetchKB = async () => {
         setLoading(true);
@@ -316,7 +323,7 @@ export default function KnowledgeBaseManagementPage() {
                                     </td>
                                 </tr>
                             ) : items.length > 0 ? (
-                                items.map((doc) => (
+                                currentItems.map((doc) => (
                                     <tr key={doc.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/40 transition">
                                         <td className="p-3.5">
                                             <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -378,6 +385,15 @@ export default function KnowledgeBaseManagementPage() {
                             )}
                         </tbody>
                     </table>
+
+                    {/* Pagination Kontrol */}
+                    <Pagination
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        totalItems={items.length}
+                        itemsPerPage={ITEMS_PER_PAGE}
+                        onPageChange={(page) => setCurrentPage(page)}
+                    />
                 </div>
             </div>
         </div>

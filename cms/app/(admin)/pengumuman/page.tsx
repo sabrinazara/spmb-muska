@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { API_ENDPOINTS, getAuthHeaders, USER_URL } from '@/lib/api';
 import { cmsToast } from '@/components/ToastProvider';
+import Pagination from '@/components/Pagination';
 
 interface SystemSettings {
     pengumumanDibuka: boolean;
@@ -313,10 +314,22 @@ export default function PengumumanKelulusanAdminPage() {
         return { total: pendaftarList.length, lulus, tidakLulus, cadangan, menunggu };
     }, [pendaftarList]);
 
+    // Pagination State (Maksimal 10 Baris per Halaman)
+    const ITEMS_PER_PAGE = 10;
+    const [currentPage, setCurrentPage] = useState(1);
+
+    // Reset ke halaman 1 saat filter pencarian, status, atau jurusan berubah
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [search, filterStatus, filterJurusan]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredList.length / ITEMS_PER_PAGE));
+    const paginatedList = filteredList.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+
     // Select all handler
     const handleSelectAll = (checked: boolean) => {
         if (checked) {
-            setSelectedIds(filteredList.map((p) => p.id));
+            setSelectedIds(paginatedList.map((p) => p.id));
         } else {
             setSelectedIds([]);
         }
@@ -656,7 +669,7 @@ export default function PengumumanKelulusanAdminPage() {
                                 <th className="p-3 w-10 text-center">
                                     <input
                                         type="checkbox"
-                                        checked={filteredList.length > 0 && selectedIds.length === filteredList.length}
+                                        checked={paginatedList.length > 0 && paginatedList.every((p) => selectedIds.includes(p.id))}
                                         onChange={(e) => handleSelectAll(e.target.checked)}
                                         className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                                     />
@@ -685,7 +698,7 @@ export default function PengumumanKelulusanAdminPage() {
                                     </td>
                                 </tr>
                             ) : (
-                                filteredList.map((p) => {
+                                paginatedList.map((p) => {
                                     const isSelected = selectedIds.includes(p.id);
                                     return (
                                         <tr
@@ -776,9 +789,14 @@ export default function PengumumanKelulusanAdminPage() {
                     </table>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-slate-400 pt-2">
-                    <div>Menampilkan {filteredList.length} dari {pendaftarList.length} pendaftar</div>
-                </div>
+                {/* Pagination Kontrol */}
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={filteredList.length}
+                    itemsPerPage={ITEMS_PER_PAGE}
+                    onPageChange={(page) => setCurrentPage(page)}
+                />
             </div>
 
             {/* MODAL EDIT STATUS KELULUSAN INDIVIDUAL */}

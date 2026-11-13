@@ -19,6 +19,7 @@ import {
     AlertCircle,
 } from 'lucide-react';
 import { API_ENDPOINTS, getAuthHeaders } from '@/lib/api';
+import Pagination from '@/components/Pagination';
 
 interface PendaftarItem {
     id: string;
@@ -70,7 +71,7 @@ export default function PendaftarManagementPage() {
             if (statusKelulusan !== 'ALL') query.set('statusKelulusan', statusKelulusan);
             if (tahunAjaran !== 'ALL') query.set('tahunAjaran', tahunAjaran);
             query.set('page', String(targetPage));
-            query.set('limit', '12');
+            query.set('limit', '10');
 
             const res = await fetch(`${API_ENDPOINTS.ADMIN.PENDAFTAR}?${query.toString()}`, {
                 headers: getAuthHeaders(),
@@ -294,7 +295,7 @@ export default function PendaftarManagementPage() {
                                 pendaftarList.map((p, idx) => (
                                     <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/40 transition">
                                         <td className="p-3.5 font-mono text-slate-400">
-                                            {(page - 1) * 12 + idx + 1}
+                                            {(page - 1) * 10 + idx + 1}
                                         </td>
                                         <td className="p-3.5">
                                             <div className="font-bold text-slate-900 dark:text-white">
@@ -370,29 +371,13 @@ export default function PendaftarManagementPage() {
                 </div>
 
                 {/* Pagination */}
-                {totalPages > 1 && (
-                    <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                        <span className="text-slate-500 dark:text-slate-400">
-                            Halaman <strong>{page}</strong> dari <strong>{totalPages}</strong>
-                        </span>
-                        <div className="flex items-center gap-2">
-                            <button
-                                onClick={() => fetchPendaftar(page - 1)}
-                                disabled={page <= 1}
-                                className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                            >
-                                <ChevronLeft className="w-4 h-4" />
-                            </button>
-                            <button
-                                onClick={() => fetchPendaftar(page + 1)}
-                                disabled={page >= totalPages}
-                                className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                            >
-                                <ChevronRight className="w-4 h-4" />
-                            </button>
-                        </div>
-                    </div>
-                )}
+                <Pagination
+                    currentPage={page}
+                    totalPages={totalPages}
+                    totalItems={total}
+                    itemsPerPage={10}
+                    onPageChange={(targetPage) => fetchPendaftar(targetPage)}
+                />
             </div>
         </div>
     );

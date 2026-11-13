@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { API_ENDPOINTS, getAuthHeaders } from '@/lib/api';
 import { cmsToast } from '@/components/ToastProvider';
+import Pagination from '@/components/Pagination';
 
 interface JurusanKuota {
     id: string;
@@ -70,6 +71,12 @@ export default function PengaturanKuotaPage() {
     const [seleksiResult, setSeleksiResult] = useState<SeleksiResult | null>(null);
 
     const [alertMsg, setAlertMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+    // Pagination State (Maksimal 10 Baris per Halaman)
+    const ITEMS_PER_PAGE = 10;
+    const [currentPage, setCurrentPage] = useState(1);
+    const totalPages = Math.max(1, Math.ceil(jurusanList.length / ITEMS_PER_PAGE));
+    const currentJurusanList = jurusanList.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
     const fetchKuota = async () => {
         setLoading(true);
@@ -342,7 +349,7 @@ export default function PengaturanKuotaPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                                {jurusanList.map((j) => {
+                                {currentJurusanList.map((j) => {
                                     const isEditing = editingId === j.id;
 
                                     return (
@@ -476,6 +483,15 @@ export default function PengaturanKuotaPage() {
                                 })}
                             </tbody>
                         </table>
+
+                        {/* Pagination Kontrol */}
+                        <Pagination
+                            currentPage={currentPage}
+                            totalPages={totalPages}
+                            totalItems={jurusanList.length}
+                            itemsPerPage={ITEMS_PER_PAGE}
+                            onPageChange={(page) => setCurrentPage(page)}
+                        />
                     </div>
                 )}
             </div>
