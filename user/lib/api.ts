@@ -70,6 +70,14 @@ export const API_ENDPOINTS = {
         LIST: `${API_BASE_URL}/dokumen/list`,
     },
 
+    // Pengajuan Kartu Indonesia Pintar (KIP)
+    KIP: {
+        SCAN_PREVIEW: `${API_BASE_URL}/kip/scan-preview`,
+        SUBMIT: `${API_BASE_URL}/kip/submit`,
+        SAYA: `${API_BASE_URL}/kip/saya`,
+        DELETE_MINE: (id: string) => `${API_BASE_URL}/kip/saya/${id}`,
+    },
+
     // Layanan AI (Chatbot RAG & OCR)
     AI: {
         CHAT: `${API_BASE_URL}/ai/chat`, // Proxied via NestJS with fallback

@@ -33,18 +33,29 @@ export class DokumenService {
         return normMatch ? normMatch[0] : null;
     }
 
-    async scanPreview(file: Express.Multer.File, studentNik?: string) {
+    private normalizeCaptureSource(captureSource?: string): 'CAMERA' | 'FILE' {
+        return (captureSource || '').toUpperCase() === 'CAMERA' ? 'CAMERA' : 'FILE';
+    }
+
+    async scanPreview(file: Express.Multer.File, studentNik?: string, captureSource?: string) {
         if (!file) {
             throw new BadRequestException('Berkas gambar tidak ditemukan');
         }
 
+        const sourceMode = this.normalizeCaptureSource(captureSource);
         let teksEkstraksi = '';
         let ocrResult: any = null;
+        let ocrError = false;
+
         try {
             ocrResult = await this.aiIntegrationService.scanDocument(file, studentNik);
             teksEkstraksi = ocrResult?.text || '';
+            if (ocrResult?.error) {
+                ocrError = true;
+            }
         } catch (error) {
-            console.warn('Layanan OCR Python offline atau gagal:', (error as any)?.message);
+            ocrError = true;
+            console.warn('Layanan OCR Python/HF gagal merespons:', (error as any)?.message);
         }
 
         const rawParsed = ocrResult?.parsed_data || {};
@@ -61,13 +72,23 @@ export class DokumenService {
             pekerjaan: rawParsed.pekerjaan && rawParsed.pekerjaan !== '-' ? rawParsed.pekerjaan : 'PELAJAR / MAHASISWA',
         };
 
+        const hasExtractedText = teksEkstraksi.trim().length > 0;
+        const ocrStatus = ocrError || (!hasExtractedText && ocrResult?.confidence === 'LOW')
+            ? 'OFFLINE'
+            : hasExtractedText
+                ? 'SUCCESS'
+                : 'PARTIAL';
+
         return {
             filename: file.originalname,
+            fileSizeBytes: file.size,
+            captureSource: sourceMode,
             text: teksEkstraksi,
             detectedNik: detectedNik && detectedNik !== '-' ? detectedNik : null,
             parsed: parsed,
             parsedData: parsed,
             confidence: ocrResult?.confidence || 'MEDIUM',
+            ocrStatus,
         };
     }
 
@@ -78,6 +99,7 @@ export class DokumenService {
         confirmedNik?: string,
         confirmedText?: string,
         confirmedParsedData?: string | any,
+        captureSource?: string,
     ) {
         if (!file) {
             throw new BadRequestException('Berkas dokumen wajib diunggah');
@@ -167,10 +189,13 @@ export class DokumenService {
         fs.writeFileSync(filePath, file.buffer);
 
         // Simpan payload ekstraksi berstruktur (JSON) ke database
+        const sourceMode = this.normalizeCaptureSource(captureSource);
         const hasiltEkstraksiToSave = JSON.stringify({
             text: teksEkstraksi,
             parsed: parsedDataObj,
             detectedNik: nikToCompare || null,
+            captureSource: sourceMode,
+            fileSizeBytes: file.size,
         });
 
         // Simpan ke database

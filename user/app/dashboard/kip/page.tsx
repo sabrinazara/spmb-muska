@@ -1,0 +1,841 @@
+'use client';
+
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+    CreditCard,
+    CheckCircle2,
+    AlertCircle,
+    Loader2,
+    Sparkles,
+    Info,
+    Eye,
+    Camera,
+    RefreshCw,
+    X,
+    Check,
+    FolderOpen,
+    Trash2,
+    FileText,
+    Clock,
+    XCircle,
+} from 'lucide-react';
+import { API_ENDPOINTS, API_BASE_URL } from '@/lib/api';
+import CameraCaptureModal from '@/components/CameraCaptureModal';
+import { compressImageFile, formatFileSize } from '@/lib/imageCompression';
+
+interface KipSubmissionItem {
+    id: string;
+    userId: string;
+    nomorKip: string;
+    namaDiKartu: string;
+    imageUrl: string;
+    ocrRawText: string | null;
+    status: 'PENDING' | 'VERIFIED' | 'REJECTED';
+    catatanAdmin: string | null;
+    createdAt: string;
+}
+
+export default function KipSiswaPage() {
+    const router = useRouter();
+    const [submissions, setSubmissions] = useState<KipSubmissionItem[]>([]);
+    const [studentName, setStudentName] = useState('');
+    const [loading, setLoading] = useState(true);
+
+    // Form upload, camera & kompresi state
+    const [file, setFile] = useState<File | null>(null);
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const [captureSource, setCaptureSource] = useState<'CAMERA' | 'FILE'>('FILE');
+    const [compressing, setCompressing] = useState(false);
+    const [compressionInfo, setCompressionInfo] = useState<{
+        originalSize: number;
+        compressedSize: number;
+        wasCompressed: boolean;
+    } | null>(null);
+    const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
+
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const nativeCameraInputRef = useRef<HTMLInputElement>(null);
+
+    // OCR preview & manual correction state
+    const [scanningOcr, setScanningOcr] = useState(false);
+    const [ocrScanned, setOcrScanned] = useState(false);
+    const [nomorKip, setNomorKip] = useState('');
+    const [namaDiKartu, setNamaDiKartu] = useState('');
+    const [ocrRawText, setOcrRawText] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+
+    // Modal preview & alert
+    const [modalImage, setModalImage] = useState<string | null>(null);
+    const [alert, setAlert] = useState<{ type: 'success' | 'warning' | 'error'; text: string } | null>(null);
+
+    const fetchData = useCallback(async () => {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            router.push('/login');
+            return;
+        }
+
+        try {
+            const [resKip, resSaya] = await Promise.all([
+                fetch(API_ENDPOINTS.KIP.SAYA, {
+                    headers: { Authorization: `Bearer ${token}` },
+                }),
+                fetch(API_ENDPOINTS.PENDAFTARAN.SAYA, {
+                    headers: { Authorization: `Bearer ${token}` },
+                }),
+            ]);
+
+            if (resKip.ok) {
+                const kipData = await resKip.json();
+                setSubmissions(kipData?.items || []);
+            }
+            if (resSaya.ok) {
+                const sayaData = await resSaya.json();
+                if (sayaData?.namaLengkap) {
+                    setStudentName(sayaData.namaLengkap);
+                }
+            }
+        } catch (err) {
+            console.error('Gagal memuat data KIP:', err);
+        } finally {
+            setLoading(false);
+        }
+    }, [router]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            void fetchData();
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [fetchData]);
+
+    useEffect(() => {
+        return () => {
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+            }
+        };
+    }, [previewUrl]);
+
+    const executeKipOcr = async (
+        targetFile?: File | null,
+        sourceOverride?: 'CAMERA' | 'FILE',
+    ) => {
+        const fileToScan = targetFile || file;
+        if (!fileToScan) {
+            setAlert({ type: 'error', text: 'Pilih file atau ambil foto kartu KIP terlebih dahulu.' });
+            return;
+        }
+
+        const sourceToUse = sourceOverride || captureSource;
+        setScanningOcr(true);
+        setAlert(null);
+
+        const token = localStorage.getItem('access_token');
+        const formData = new FormData();
+        formData.append('file', fileToScan);
+        formData.append('captureSource', sourceToUse);
+
+        try {
+            const res = await fetch(API_ENDPOINTS.KIP.SCAN_PREVIEW, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}` },
+                body: formData,
+            });
+
+            const result = await res.json();
+
+            if (res.ok) {
+                const rawText = result.ocrRawText || '';
+                const detectedNomor = result.nomorKip || '';
+                const detectedNama = result.namaDiKartu || studentName || '';
+
+                setOcrRawText(rawText);
+                setNomorKip(detectedNomor);
+                setNamaDiKartu(detectedNama);
+                setOcrScanned(true);
+
+                if (result.ocrStatus === 'OFFLINE' || !rawText.trim()) {
+                    setAlert({
+                        type: 'warning',
+                        text: 'Pemindaian AI OCR belum membaca teks kartu KIP dengan jelas. Silakan isi atau koreksi Nomor KIP dan Nama di Kartu secara manual di bawah.',
+                    });
+                } else {
+                    setAlert({
+                        type: 'success',
+                        text: 'Ekstraksi AI OCR Kartu KIP selesai! Periksa & koreksi Nomor KIP serta Nama di Kartu sebelum mengajukan.',
+                    });
+                }
+            } else {
+                setAlert({
+                    type: 'error',
+                    text: result.message || 'Gagal menjalankan OCR pada foto kartu KIP.',
+                });
+            }
+        } catch {
+            setOcrScanned(true);
+            setNamaDiKartu((prev) => prev || studentName || '');
+            setAlert({
+                type: 'warning',
+                text: 'Layanan AI OCR sedang tidak terjangkau. Anda tetap dapat mengisi Nomor KIP dan Nama di Kartu secara manual sebelum menyimpan.',
+            });
+        } finally {
+            setScanningOcr(false);
+        }
+    };
+
+    const processSelectedImage = async (selectedFile: File, source: 'CAMERA' | 'FILE') => {
+        const isImage =
+            (selectedFile.type && selectedFile.type.startsWith('image/')) ||
+            /\.(jpe?g|png|webp|heic|heif)$/i.test(selectedFile.name || '');
+
+        if (!isImage) {
+            setAlert({
+                type: 'error',
+                text: 'Format berkas tidak valid. Gunakan file gambar JPG, PNG, atau WEBP.',
+            });
+            return;
+        }
+
+        setOcrScanned(false);
+        setOcrRawText('');
+        setNomorKip('');
+        setNamaDiKartu('');
+        setAlert(null);
+        setCompressing(true);
+
+        try {
+            const compressed = await compressImageFile(selectedFile, {
+                maxSizeBytes: 950 * 1024,
+                maxDimension: 1800,
+                forceCompress: source === 'CAMERA' || selectedFile.size > 950 * 1024,
+            });
+
+            if (compressed.file.size > 1024 * 1024) {
+                setAlert({
+                    type: 'error',
+                    text: 'Ukuran foto setelah kompresi masih di atas 1 MB. Coba ambil ulang foto lebih jelas.',
+                });
+                return;
+            }
+
+            setFile(compressed.file);
+            setCaptureSource(source);
+            setCompressionInfo({
+                originalSize: compressed.originalSize,
+                compressedSize: compressed.compressedSize,
+                wasCompressed: compressed.wasCompressed,
+            });
+            setPreviewUrl(URL.createObjectURL(compressed.file));
+
+            await executeKipOcr(compressed.file, source);
+        } catch (err: unknown) {
+            setAlert({
+                type: 'error',
+                text: err instanceof Error ? err.message : 'Gagal mengompresi foto kartu KIP.',
+            });
+        } finally {
+            setCompressing(false);
+        }
+    };
+
+    const handleFileChange = async (
+        e: React.ChangeEvent<HTMLInputElement>,
+        source: 'CAMERA' | 'FILE' = 'FILE',
+    ) => {
+        const selected = e.target.files?.[0];
+        e.target.value = '';
+        if (selected) {
+            await processSelectedImage(selected, source);
+        }
+    };
+
+    const handleOpenCamera = () => {
+        setAlert(null);
+        if (typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function') {
+            setIsCameraModalOpen(true);
+        } else {
+            nativeCameraInputRef.current?.click();
+        }
+    };
+
+    const handleSubmitKip = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!file) {
+            setAlert({ type: 'error', text: 'Pilih file atau ambil foto kartu KIP terlebih dahulu.' });
+            return;
+        }
+        if (!nomorKip.trim()) {
+            setAlert({ type: 'error', text: 'Nomor KIP wajib diisi.' });
+            return;
+        }
+        if (!namaDiKartu.trim()) {
+            setAlert({ type: 'error', text: 'Nama pemilik di kartu KIP wajib diisi.' });
+            return;
+        }
+
+        setSubmitting(true);
+        setAlert(null);
+
+        const token = localStorage.getItem('access_token');
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('nomorKip', nomorKip.trim());
+        formData.append('namaDiKartu', namaDiKartu.trim());
+        formData.append('ocrRawText', ocrRawText);
+
+        try {
+            const res = await fetch(API_ENDPOINTS.KIP.SUBMIT, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}` },
+                body: formData,
+            });
+
+            const result = await res.json();
+            if (res.ok) {
+                setAlert({
+                    type: 'success',
+                    text: result.message || 'Pengajuan KIP berhasil dikirim dan menunggu verifikasi admin.',
+                });
+                setFile(null);
+                setPreviewUrl(null);
+                setCompressionInfo(null);
+                setCaptureSource('FILE');
+                setOcrScanned(false);
+                setNomorKip('');
+                setNamaDiKartu('');
+                setOcrRawText('');
+                if (fileInputRef.current) fileInputRef.current.value = '';
+                if (nativeCameraInputRef.current) nativeCameraInputRef.current.value = '';
+                await fetchData();
+            } else {
+                setAlert({
+                    type: 'error',
+                    text: result.message || 'Gagal mengajukan kartu KIP.',
+                });
+            }
+        } catch {
+            setAlert({
+                type: 'error',
+                text: 'Gagal terhubung ke backend saat mengirim pengajuan KIP.',
+            });
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const handleDeletePending = async (id: string) => {
+        const token = localStorage.getItem('access_token');
+        if (!token) return;
+        setDeletingId(id);
+        setAlert(null);
+
+        try {
+            const res = await fetch(API_ENDPOINTS.KIP.DELETE_MINE(id), {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const result = await res.json();
+            if (res.ok) {
+                setAlert({ type: 'success', text: result.message || 'Pengajuan KIP dibatalkan.' });
+                await fetchData();
+            } else {
+                setAlert({ type: 'error', text: result.message || 'Gagal membatalkan pengajuan.' });
+            }
+        } catch {
+            setAlert({ type: 'error', text: 'Gagal terhubung ke server.' });
+        } finally {
+            setDeletingId(null);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="space-y-6 font-sans animate-pulse">
+                <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded-lg w-1/3" />
+                <div className="h-24 bg-emerald-100/60 dark:bg-emerald-950/40 rounded-2xl" />
+                <div className="h-64 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800" />
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-6 font-sans pb-12 animate-in fade-in duration-300">
+            {/* Header */}
+            <div>
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                    Pengajuan Penerima KIP (Kartu Indonesia Pintar)
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    Khusus calon siswa pemegang Kartu Indonesia Pintar (KIP). Unggah atau foto kartu KIP Anda untuk dipindai otomatis oleh AI OCR dan diverifikasi panitia.
+                </p>
+            </div>
+
+            {/* Banner Informasi */}
+            <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 rounded-2xl p-4 sm:p-5 flex items-start gap-3.5 shadow-2xs">
+                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                    <Info className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-blue-900 dark:text-blue-300">
+                        Panduan Foto Kartu KIP
+                    </div>
+                    <p className="text-xs text-blue-800/90 dark:text-blue-300/80 mt-1 leading-relaxed">
+                        Pastikan <strong>Nomor KIP</strong> dan <strong>Nama Pemegang Kartu</strong> terlihat terang dan tidak terpotong. Hasil scan AI OCR dapat Anda koreksi manual terlebih dahulu sebelum dikirim ke admin.
+                    </p>
+                </div>
+            </div>
+
+            {/* Alert Feedback */}
+            {alert && (
+                <div
+                    className={`p-4 rounded-2xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs animate-in fade-in duration-200 ${
+                        alert.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                            : alert.type === 'warning'
+                                ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800'
+                                : 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
+                    }`}
+                >
+                    <div className="flex items-center gap-2.5">
+                        <span
+                            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                                alert.type === 'success'
+                                    ? 'bg-emerald-600 text-white'
+                                    : alert.type === 'warning'
+                                        ? 'bg-amber-500 text-white'
+                                        : 'bg-rose-600 text-white'
+                            }`}
+                        >
+                            {alert.type === 'success' ? (
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                            ) : (
+                                <AlertCircle className="w-3.5 h-3.5" />
+                            )}
+                        </span>
+                        <span>{alert.text}</span>
+                    </div>
+                    <button
+                        onClick={() => setAlert(null)}
+                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0 ml-2"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+            )}
+
+            {/* FORM UPLOAD & CAMERA KIP + OCR */}
+            <form
+                onSubmit={handleSubmitKip}
+                className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xs space-y-6"
+            >
+                <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white font-extrabold flex items-center justify-center shadow-xs">
+                        <CreditCard className="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                            Unggah / Foto Kartu KIP & Scan AI OCR
+                        </h2>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Pilih file dari perangkat atau gunakan kamera HP langsung (otomatis dikompresi maks. 1 MB)
+                        </p>
+                    </div>
+                </div>
+
+                {/* Tombol Pilihan Input File vs Kamera */}
+                <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                        Foto Kartu Indonesia Pintar (KIP) *
+                    </label>
+
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/*"
+                        onChange={(e) => handleFileChange(e, 'FILE')}
+                        className="hidden"
+                    />
+                    <input
+                        ref={nativeCameraInputRef}
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={(e) => handleFileChange(e, 'CAMERA')}
+                        className="hidden"
+                    />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
+                        <button
+                            type="button"
+                            disabled={compressing || scanningOcr}
+                            onClick={() => fileInputRef.current?.click()}
+                            className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                        >
+                            <FolderOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span>Upload File Biasa</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            disabled={compressing || scanningOcr}
+                            onClick={handleOpenCamera}
+                            className="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                        >
+                            <Camera className="w-4 h-4 shrink-0" />
+                            <span>Ambil Foto dengan Kamera</span>
+                        </button>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+                        Format didukung: JPG, PNG, WEBP. Foto besar otomatis dikompresi ke <strong>≤ 1 MB</strong> di perangkat Anda.
+                    </p>
+                </div>
+
+                {/* Status Kompresi */}
+                {compressing && (
+                    <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center gap-3 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                        <Loader2 className="w-5 h-5 animate-spin text-emerald-600 shrink-0" />
+                        <span>Mengompresi gambar kartu KIP agar maksimal 1 MB...</span>
+                    </div>
+                )}
+
+                {/* Preview Foto & Hasil Ekstraksi OCR */}
+                {previewUrl && !compressing && (
+                    <div className="p-4 sm:p-6 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5 animate-in fade-in duration-200">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                            <div className="flex items-center gap-4 min-w-0">
+                                <div className="w-28 h-20 sm:w-32 sm:h-22 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shrink-0 shadow-xs flex items-center justify-center">
+                                    <img src={previewUrl} alt="Preview Kartu KIP" className="w-full h-full object-cover" />
+                                </div>
+                                <div className="min-w-0">
+                                    <div className="text-sm font-bold text-slate-900 dark:text-white truncate max-w-[220px] sm:max-w-xs">
+                                        {file?.name}
+                                    </div>
+                                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                        Ukuran kirim: <strong className="text-slate-700 dark:text-slate-200">{formatFileSize(file?.size || 0)}</strong>
+                                        {compressionInfo?.wasCompressed && (
+                                            <span className="ml-1 text-emerald-700 dark:text-emerald-400">
+                                                (dikompresi dari {formatFileSize(compressionInfo.originalSize)})
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                        <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                                            <Check className="w-3 h-3" />
+                                            <span>Siap Dipindai (≤ 1 MB)</span>
+                                        </span>
+                                        <span className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                                            {captureSource === 'CAMERA' ? (
+                                                <>
+                                                    <Camera className="w-3 h-3 text-emerald-600" />
+                                                    <span>Kamera Seluler</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <FileText className="w-3 h-3 text-blue-600" />
+                                                    <span>Upload File</span>
+                                                </>
+                                            )}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+                                {captureSource === 'CAMERA' && (
+                                    <button
+                                        type="button"
+                                        onClick={handleOpenCamera}
+                                        disabled={scanningOcr}
+                                        className="flex-1 sm:flex-none px-4 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                                    >
+                                        <Camera className="w-4 h-4 text-emerald-600" />
+                                        <span>Foto Ulang</span>
+                                    </button>
+                                )}
+
+                                <button
+                                    type="button"
+                                    onClick={() => executeKipOcr(file, captureSource)}
+                                    disabled={scanningOcr}
+                                    className="flex-1 sm:flex-none px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                                >
+                                    {scanningOcr ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
+                                            <span>AI Memindai Kartu KIP...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Sparkles className="w-4 h-4 text-amber-300" />
+                                            <span>{ocrScanned ? 'Pindai Ulang OCR' : 'Jalankan Ekstraksi OCR'}</span>
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* FORM KOREKSI HASIL OCR */}
+                        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+                            <div>
+                                <div className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                                    <span>Hasil Deteksi AI OCR (Dapat Dikoreksi Manual)</span>
+                                    {ocrScanned && (
+                                        <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
+                                            Terpindai
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                    Pastikan Nomor KIP dan Nama Pemegang Kartu sudah sesuai dengan fisik kartu sebelum disimpan.
+                                </p>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+                                <div>
+                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                        Nomor Kartu KIP *
+                                    </label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={nomorKip}
+                                        onChange={(e) => setNomorKip(e.target.value)}
+                                        placeholder="Contoh: P9A8B7 / 1807020102030001"
+                                        className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                        Nama Pemilik di Kartu KIP *
+                                    </label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={namaDiKartu}
+                                        onChange={(e) => setNamaDiKartu(e.target.value)}
+                                        placeholder="Nama sesuai yang tertera di kartu KIP"
+                                        className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 font-medium text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                    />
+                                </div>
+                            </div>
+
+                            <details className="p-3 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
+                                <summary className="font-semibold cursor-pointer text-slate-700 dark:text-slate-300 hover:text-emerald-600 transition">
+                                    Lihat Transkripsi Teks Mentah Hasil Scan AI OCR
+                                </summary>
+                                <textarea
+                                    rows={3}
+                                    value={ocrRawText}
+                                    onChange={(e) => setOcrRawText(e.target.value)}
+                                    placeholder="Teks mentah hasil pembacaan OCR..."
+                                    className="mt-2 w-full p-2.5 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
+                                />
+                            </details>
+
+                            <div className="pt-2 flex justify-end">
+                                <button
+                                    type="submit"
+                                    disabled={submitting || scanningOcr}
+                                    className="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                                >
+                                    {submitting ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin text-white" />
+                                            <span>Mengirim Pengajuan KIP...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <CheckCircle2 className="w-4 h-4 text-amber-300" />
+                                            <span>Konfirmasi & Ajukan Kartu KIP</span>
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </form>
+
+            {/* RIWAYAT PENGAJUAN KIP SISWA */}
+            <div className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xs">
+                <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-5">
+                    <div>
+                        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                            Riwayat Pengajuan Kartu KIP Saya
+                        </h2>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Pantau status verifikasi kartu KIP oleh panitia SPMB
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={fetchData}
+                        className="p-2 text-slate-500 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-900 rounded-xl transition cursor-pointer"
+                        title="Segarkan Data"
+                    >
+                        <RefreshCw className="w-4 h-4" />
+                    </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                        <thead>
+                            <tr className="border-b border-slate-100 dark:border-slate-800 text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                                <th className="pb-3 pr-4">Nomor KIP</th>
+                                <th className="pb-3 pr-4">Nama di Kartu</th>
+                                <th className="pb-3 pr-4">Waktu Pengajuan</th>
+                                <th className="pb-3 pr-4">Status</th>
+                                <th className="pb-3 pr-4">Catatan Admin</th>
+                                <th className="pb-3 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {submissions.length > 0 ? (
+                                submissions.map((item) => {
+                                    const fullImgUrl = item.imageUrl.startsWith('http')
+                                        ? item.imageUrl
+                                        : `${API_BASE_URL}${item.imageUrl.startsWith('/') ? '' : '/'}${item.imageUrl}`;
+
+                                    return (
+                                        <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/50 transition">
+                                            <td className="py-3.5 pr-4 font-mono font-bold text-slate-900 dark:text-white">
+                                                {item.nomorKip}
+                                            </td>
+                                            <td className="py-3.5 pr-4 font-semibold text-slate-800 dark:text-slate-200">
+                                                {item.namaDiKartu}
+                                            </td>
+                                            <td className="py-3.5 pr-4 text-xs text-slate-500 dark:text-slate-400">
+                                                {new Date(item.createdAt).toLocaleDateString('id-ID', {
+                                                    day: 'numeric',
+                                                    month: 'short',
+                                                    year: 'numeric',
+                                                    hour: '2-digit',
+                                                    minute: '2-digit',
+                                                })}
+                                            </td>
+                                            <td className="py-3.5 pr-4">
+                                                {item.status === 'VERIFIED' ? (
+                                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                                        <span>Disetujui (VERIFIED)</span>
+                                                    </span>
+                                                ) : item.status === 'REJECTED' ? (
+                                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                                        <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                                                        <span>Ditolak (REJECTED)</span>
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                                        <Clock className="w-3.5 h-3.5 text-amber-600" />
+                                                        <span>Menunggu Verifikasi</span>
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td className="py-3.5 pr-4 text-xs text-slate-600 dark:text-slate-400 max-w-xs">
+                                                {item.catatanAdmin || '-'}
+                                            </td>
+                                            <td className="py-3.5 text-right whitespace-nowrap space-x-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setModalImage(fullImgUrl)}
+                                                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 rounded-lg transition cursor-pointer"
+                                                >
+                                                    <Eye className="w-3.5 h-3.5" />
+                                                    <span>Lihat</span>
+                                                </button>
+
+                                                {item.status === 'PENDING' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={deletingId === item.id}
+                                                        onClick={() => handleDeletePending(item.id)}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 border border-rose-200 dark:border-rose-900 rounded-lg transition cursor-pointer disabled:opacity-50"
+                                                        title="Batalkan Pengajuan"
+                                                    >
+                                                        {deletingId === item.id ? (
+                                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                        ) : (
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                        )}
+                                                    </button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    );
+                                })
+                            ) : (
+                                <tr>
+                                    <td colSpan={6} className="py-8 text-center text-xs text-slate-400 dark:text-slate-500">
+                                        Belum ada pengajuan Kartu Indonesia Pintar (KIP).
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {/* MODAL PREVIEW FOTO KARTU KIP */}
+            {modalImage && (
+                <div
+                    onClick={() => setModalImage(null)}
+                    className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white dark:bg-slate-950 rounded-2xl max-w-2xl w-full p-4 shadow-2xl space-y-4 border border-slate-200 dark:border-slate-800"
+                    >
+                        <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                                Pratinjau Foto Kartu KIP
+                            </h3>
+                            <button
+                                onClick={() => setModalImage(null)}
+                                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900 cursor-pointer"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="max-h-[70vh] overflow-auto flex items-center justify-center bg-slate-100 dark:bg-slate-900 rounded-xl p-2">
+                            <img
+                                src={modalImage}
+                                alt="Kartu KIP"
+                                className="max-w-full max-h-[65vh] object-contain rounded-lg shadow-xs"
+                            />
+                        </div>
+                        <div className="flex justify-end">
+                            <a
+                                href={modalImage}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
+                            >
+                                Buka di Tab Baru
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL LIVE CAMERA SELULER */}
+            {isCameraModalOpen && (
+                <CameraCaptureModal
+                    isOpen={isCameraModalOpen}
+                    jenisDokumen="KIP"
+                    onClose={() => setIsCameraModalOpen(false)}
+                    onCaptureComplete={(capturedFile) => {
+                        void processSelectedImage(capturedFile, 'CAMERA');
+                    }}
+                    onFallbackNativeCamera={() => {
+                        nativeCameraInputRef.current?.click();
+                    }}
+                />
+            )}
+        </div>
+    );
+}

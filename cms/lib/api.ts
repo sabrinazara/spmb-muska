@@ -54,6 +54,11 @@ export const API_ENDPOINTS = {
         SELEKSI_OTOMATIS: `${API_BASE_URL}/admin/seleksi-otomatis`,
         DB_BACKUP: `${API_BASE_URL}/admin/db/backup`,
         DB_RESTORE: `${API_BASE_URL}/admin/db/restore`,
+        KIP_LIST: `${API_BASE_URL}/admin/kip`,
+        KIP_CREATE: `${API_BASE_URL}/admin/kip`,
+        KIP_UPDATE: (id: string) => `${API_BASE_URL}/admin/kip/${id}`,
+        KIP_VERIFY: (id: string) => `${API_BASE_URL}/admin/kip/${id}/status`,
+        KIP_DELETE: (id: string) => `${API_BASE_URL}/admin/kip/${id}`,
     },
     WEBSITE: {
         PUBLIC_DATA: `${API_BASE_URL}/landing-page`,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
     UploadCloud,
@@ -12,14 +12,16 @@ import {
     Info,
     Eye,
     ShieldCheck,
-    CreditCard,
     Camera,
     RefreshCw,
     X,
     ChevronDown,
     Check,
+    FolderOpen,
 } from 'lucide-react';
 import { API_ENDPOINTS, API_BASE_URL } from '@/lib/api';
+import CameraCaptureModal from '@/components/CameraCaptureModal';
+import { compressImageFile, formatFileSize } from '@/lib/imageCompression';
 
 interface DokumenItem {
     id: string;
@@ -54,6 +56,17 @@ export default function UploadDokumenPage() {
     const [jenisDokumen, setJenisDokumen] = useState('KK');
     const [file, setFile] = useState<File | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const [captureSource, setCaptureSource] = useState<'CAMERA' | 'FILE'>('FILE');
+    const [compressing, setCompressing] = useState(false);
+    const [compressionInfo, setCompressionInfo] = useState<{
+        originalSize: number;
+        compressedSize: number;
+        wasCompressed: boolean;
+    } | null>(null);
+    const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
+
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const nativeCameraInputRef = useRef<HTMLInputElement>(null);
 
     // OCR preview state
     const [scanningOcr, setScanningOcr] = useState(false);
@@ -65,13 +78,9 @@ export default function UploadDokumenPage() {
 
     // Image Modal preview
     const [modalImage, setModalImage] = useState<string | null>(null);
-    const [alert, setAlert] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+    const [alert, setAlert] = useState<{ type: 'success' | 'warning' | 'error'; text: string } | null>(null);
 
-    useEffect(() => {
-        fetchData();
-    }, []);
-
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         const token = localStorage.getItem('access_token');
         if (!token) {
             router.push('/login');
@@ -94,14 +103,35 @@ export default function UploadDokumenPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [router]);
 
-    const executeOcrScan = async (targetFile?: File | null) => {
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            void fetchData();
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [fetchData]);
+
+    // Cleanup object URL agar tidak terjadi memory leak di browser seluler
+    useEffect(() => {
+        return () => {
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+            }
+        };
+    }, [previewUrl]);
+
+    const executeOcrScan = async (
+        targetFile?: File | null,
+        sourceOverride?: 'CAMERA' | 'FILE',
+    ) => {
         const fileToScan = targetFile || file;
         if (!fileToScan) {
-            setAlert({ type: 'error', text: 'Pilih file gambar dokumen terlebih dahulu.' });
+            setAlert({ type: 'error', text: 'Pilih file atau ambil foto dokumen terlebih dahulu.' });
             return;
         }
+
+        const sourceToUse = sourceOverride || captureSource;
 
         setScanningOcr(true);
         setAlert(null);
@@ -109,6 +139,7 @@ export default function UploadDokumenPage() {
         const token = localStorage.getItem('access_token');
         const formData = new FormData();
         formData.append('file', fileToScan);
+        formData.append('captureSource', sourceToUse);
         if (studentNik) {
             formData.append('studentNik', studentNik);
         }
@@ -134,7 +165,7 @@ export default function UploadDokumenPage() {
                     nama: rawParsed.nama && rawParsed.nama !== '-' ? rawParsed.nama : '',
                     tempat_tanggal_lahir: rawParsed.tempat_tanggal_lahir && rawParsed.tempat_tanggal_lahir !== '-'
                         ? rawParsed.tempat_tanggal_lahir
-                        : [rawParsed.tempat_lahir, rawParsed.tanggal_lahir].filter((v: any) => v && v !== '-').join(', '),
+                        : [rawParsed.tempat_lahir, rawParsed.tanggal_lahir].filter((v: string | undefined) => v && v !== '-').join(', '),
                     jenis_kelamin: rawParsed.jenis_kelamin && rawParsed.jenis_kelamin !== '-' ? rawParsed.jenis_kelamin : '',
                     alamat: rawParsed.alamat && rawParsed.alamat !== '-' ? rawParsed.alamat : '',
                     rt_rw: rawParsed.rt_rw && rawParsed.rt_rw !== '-' ? rawParsed.rt_rw : '',
@@ -150,10 +181,17 @@ export default function UploadDokumenPage() {
                 setParsedFields(normalizedFields);
                 setOcrScanned(true);
 
-                setAlert({
-                    type: 'success',
-                    text: 'Ekstraksi AI OCR selesai. Seluruh data identitas dokumen berhasil diekstraksi ke formulir.',
-                });
+                if (result.ocrStatus === 'OFFLINE' || !rawText.trim()) {
+                    setAlert({
+                        type: 'warning',
+                        text: 'Pemindaian AI OCR belum menemukan teks yang jelas (atau engine AI sedang bersiap). Silakan periksa atau lengkapi data pada formulir di bawah secara manual sebelum menyimpan.',
+                    });
+                } else {
+                    setAlert({
+                        type: 'success',
+                        text: 'Ekstraksi AI OCR selesai! Silakan periksa dan koreksi data hasil ekstraksi di formulir sebelum menyimpan.',
+                    });
+                }
             } else {
                 setAlert({
                     type: 'error',
@@ -161,33 +199,104 @@ export default function UploadDokumenPage() {
                 });
             }
         } catch {
+            setOcrScanned(true);
+            setConfirmedNik((prev) => prev || studentNik || '');
+            setParsedFields((prev) => ({ ...prev, nik: prev.nik || studentNik || '' }));
             setAlert({
-                type: 'error',
-                text: 'Terjadi kesalahan saat menghubungi server OCR Python (port 8000).',
+                type: 'warning',
+                text: 'Koneksi ke layanan AI OCR sedang terkendala. Anda tetap dapat melengkapi data pada formulir secara manual lalu menyimpan berkas.',
             });
         } finally {
             setScanningOcr(false);
         }
     };
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files[0]) {
-            const selected = e.target.files[0];
-            setFile(selected);
-            setPreviewUrl(URL.createObjectURL(selected));
-            setOcrScanned(false);
-            setExtractedText('');
-            setConfirmedNik('');
-            setParsedFields({});
-            setAlert(null);
+    /**
+     * Memproses berkas gambar dari Upload File maupun Kamera Seluler:
+     * Mengompresi gambar di sisi client agar maksimal 1 MB sebelum dikirim ke endpoint OCR NestJS.
+     */
+    const processSelectedImage = async (selectedFile: File, source: 'CAMERA' | 'FILE') => {
+        const isImage =
+            (selectedFile.type && selectedFile.type.startsWith('image/')) ||
+            /\.(jpe?g|png|webp|heic|heif)$/i.test(selectedFile.name || '');
 
-            // Jalankan ekstraksi AI OCR otomatis segera saat user mengunggah berkas
-            executeOcrScan(selected);
+        if (!isImage) {
+            setAlert({
+                type: 'error',
+                text: 'Format berkas tidak valid. Gunakan file gambar JPG, PNG, atau WEBP.',
+            });
+            return;
+        }
+
+        setOcrScanned(false);
+        setExtractedText('');
+        setConfirmedNik('');
+        setParsedFields({});
+        setAlert(null);
+        setCompressing(true);
+
+        try {
+            // Kompresi client-side: selalu kompresi hasil kamera dan file > 950 KB agar <= 1 MB
+            const compressed = await compressImageFile(selectedFile, {
+                maxSizeBytes: 950 * 1024,
+                maxDimension: 1800,
+                forceCompress: source === 'CAMERA' || selectedFile.size > 950 * 1024,
+            });
+
+            if (compressed.file.size > 1024 * 1024) {
+                setAlert({
+                    type: 'error',
+                    text: 'Ukuran gambar setelah kompresi masih melebihi 1 MB. Coba ambil ulang foto dengan jarak lebih ideal.',
+                });
+                return;
+            }
+
+            setFile(compressed.file);
+            setCaptureSource(source);
+            setCompressionInfo({
+                originalSize: compressed.originalSize,
+                compressedSize: compressed.compressedSize,
+                wasCompressed: compressed.wasCompressed,
+            });
+            setPreviewUrl(URL.createObjectURL(compressed.file));
+
+            // Jalankan ekstraksi AI OCR otomatis segera setelah kompresi selesai
+            await executeOcrScan(compressed.file, source);
+        } catch (err: unknown) {
+            setAlert({
+                type: 'error',
+                text: err instanceof Error ? err.message : 'Gagal memproses atau mengompresi gambar. Coba pilih ulang gambar.',
+            });
+        } finally {
+            setCompressing(false);
+        }
+    };
+
+    const handleFileChange = async (
+        e: React.ChangeEvent<HTMLInputElement>,
+        source: 'CAMERA' | 'FILE' = 'FILE',
+    ) => {
+        const selected = e.target.files?.[0];
+        // Reset input value agar file/foto dengan nama sama bisa dipilih ulang
+        e.target.value = '';
+        if (selected) {
+            await processSelectedImage(selected, source);
+        }
+    };
+
+    const handleOpenCamera = () => {
+        setAlert(null);
+        // Gunakan modal live camera (getUserMedia) bila tersedia (HTTPS / localhost),
+        // atau langsung buka kamera bawaan HP (capture="environment") jika tidak tersedia (mis. HTTP LAN).
+        if (typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function') {
+            setIsCameraModalOpen(true);
+        } else {
+            nativeCameraInputRef.current?.click();
         }
     };
 
     const handleRunOcr = async () => {
-        await executeOcrScan(file);
+        await executeOcrScan(file, captureSource);
     };
 
     const handleParsedFieldChange = (key: keyof ParsedOcrData, value: string) => {
@@ -203,7 +312,7 @@ export default function UploadDokumenPage() {
     const handleSubmitDokumen = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!file) {
-            setAlert({ type: 'error', text: 'Pilih file gambar terlebih dahulu.' });
+            setAlert({ type: 'error', text: 'Pilih file atau ambil foto gambar terlebih dahulu.' });
             return;
         }
 
@@ -214,6 +323,7 @@ export default function UploadDokumenPage() {
         const formData = new FormData();
         formData.append('file', file);
         formData.append('jenisDokumen', jenisDokumen);
+        formData.append('captureSource', captureSource);
         formData.append('confirmedNik', confirmedNik);
         formData.append('confirmedText', extractedText);
         formData.append('confirmedParsedData', JSON.stringify(parsedFields));
@@ -237,10 +347,14 @@ export default function UploadDokumenPage() {
                 });
                 setFile(null);
                 setPreviewUrl(null);
+                setCompressionInfo(null);
+                setCaptureSource('FILE');
                 setOcrScanned(false);
                 setExtractedText('');
                 setConfirmedNik('');
                 setParsedFields({});
+                if (fileInputRef.current) fileInputRef.current.value = '';
+                if (nativeCameraInputRef.current) nativeCameraInputRef.current.value = '';
                 await fetchData();
             } else {
                 setAlert({
@@ -324,13 +438,24 @@ export default function UploadDokumenPage() {
             {/* Alert Message */}
             {alert && (
                 <div
-                    className={`p-4 rounded-2xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs animate-in fade-in duration-200 ${alert.type === 'success'
+                    className={`p-4 rounded-2xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs animate-in fade-in duration-200 ${
+                        alert.type === 'success'
                             ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
-                            : 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
-                        }`}
+                            : alert.type === 'warning'
+                                ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800'
+                                : 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
+                    }`}
                 >
                     <div className="flex items-center gap-2.5">
-                        <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${alert.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}>
+                        <span
+                            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                                alert.type === 'success'
+                                    ? 'bg-emerald-600 text-white'
+                                    : alert.type === 'warning'
+                                        ? 'bg-amber-500 text-white'
+                                        : 'bg-rose-600 text-white'
+                            }`}
+                        >
                             {alert.type === 'success' ? (
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                             ) : (
@@ -339,7 +464,7 @@ export default function UploadDokumenPage() {
                         </span>
                         <span>{alert.text}</span>
                     </div>
-                    <button onClick={() => setAlert(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+                    <button onClick={() => setAlert(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0 ml-2">
                         <X className="w-4 h-4" />
                     </button>
                 </div>
@@ -353,12 +478,12 @@ export default function UploadDokumenPage() {
                     </div>
                     <div>
                         <h2 className="text-base font-bold text-slate-900 dark:text-white">Unggah Berkas & Ekstraksi AI OCR</h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">Pilih berkas Kartu Keluarga, Kartu Pelajar, SKL/Ijazah, atau Pas Foto Resmi</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Pilih berkas dari perangkat atau ambil foto langsung menggunakan kamera seluler (otomatis dikompresi maks. 1 MB)</p>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <div>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                    <div className="lg:col-span-5">
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                             Jenis Dokumen Persyaratan *
                         </label>
@@ -378,55 +503,145 @@ export default function UploadDokumenPage() {
                         </div>
                     </div>
 
-                    <div>
+                    <div className="lg:col-span-7">
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                             Pilih Foto / Scan Dokumen *
                         </label>
+
+                        {/* Hidden Native File Input (Galeri / File Biasa) */}
                         <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/*"
+                            onChange={(e) => handleFileChange(e, 'FILE')}
+                            className="hidden"
+                        />
+
+                        {/* Hidden Native Mobile Camera Input (capture="environment") */}
+                        <input
+                            ref={nativeCameraInputRef}
                             type="file"
                             accept="image/*"
-                            onChange={handleFileChange}
-                            className="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 dark:file:bg-emerald-950/60 file:text-emerald-700 dark:file:text-emerald-300 hover:file:bg-emerald-100 dark:hover:file:bg-emerald-900/60 cursor-pointer border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl"
+                            capture="environment"
+                            onChange={(e) => handleFileChange(e, 'CAMERA')}
+                            className="hidden"
                         />
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {/* Tombol Upload File Biasa */}
+                            <button
+                                type="button"
+                                disabled={compressing || scanningOcr}
+                                onClick={() => fileInputRef.current?.click()}
+                                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                            >
+                                <FolderOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <span>Upload File Biasa</span>
+                            </button>
+
+                            {/* Tombol Ambil Foto dengan Kamera */}
+                            <button
+                                type="button"
+                                disabled={compressing || scanningOcr}
+                                onClick={handleOpenCamera}
+                                className="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                            >
+                                <Camera className="w-4 h-4 shrink-0" />
+                                <span>Ambil Foto dengan Kamera</span>
+                            </button>
+                        </div>
+
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+                            Format JPG, PNG, atau WEBP. Foto berukuran besar otomatis dikompresi ke <strong>≤ 1 MB</strong> sebelum dikirim ke AI OCR.
+                        </p>
                     </div>
                 </div>
 
+                {/* Indikator Kompresi Gambar Client-Side */}
+                {compressing && (
+                    <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center gap-3 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-200 animate-in fade-in duration-200">
+                        <Loader2 className="w-5 h-5 animate-spin text-emerald-600 shrink-0" />
+                        <span>Sedang mengoptimalkan dan mengompresi foto agar maksimal 1 MB...</span>
+                    </div>
+                )}
+
                 {/* Preview & OCR Button */}
-                {previewUrl && (
+                {previewUrl && !compressing && (
                     <div className="p-4 sm:p-6 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in duration-200">
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                            <div className="flex items-center gap-4">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                            <div className="flex items-center gap-4 min-w-0">
                                 <div className="w-24 h-24 sm:w-28 sm:h-28 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shrink-0 shadow-xs flex items-center justify-center">
                                     <img src={previewUrl} alt="Preview Dokumen" className="w-full h-full object-cover" />
                                 </div>
-                                <div>
-                                    <div className="text-sm font-bold text-slate-900 dark:text-white">{file?.name}</div>
-                                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                        Ukuran: {((file?.size || 0) / 1024).toFixed(1)} KB • Tipe: {file?.type}
+                                <div className="min-w-0">
+                                    <div className="text-sm font-bold text-slate-900 dark:text-white truncate max-w-[220px] sm:max-w-xs">
+                                        {file?.name}
                                     </div>
-                                    <div className="mt-2 text-xs text-emerald-800 dark:text-emerald-300 font-semibold bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-md inline-flex items-center gap-1.5">
-                                        <span>Berhasil Upload</span>
+                                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 space-y-0.5">
+                                        <div>
+                                            Ukuran kirim: <strong className="text-slate-700 dark:text-slate-200">{formatFileSize(file?.size || 0)}</strong>
+                                            {compressionInfo?.wasCompressed && (
+                                                <span className="ml-1 text-emerald-700 dark:text-emerald-400">
+                                                    (dikompresi dari {formatFileSize(compressionInfo.originalSize)})
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div>Tipe: {file?.type || 'image/jpeg'}</div>
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                        <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                                            <Check className="w-3 h-3" />
+                                            <span>Siap Dipindai (≤ 1 MB)</span>
+                                        </span>
+                                        <span className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                                            {captureSource === 'CAMERA' ? (
+                                                <>
+                                                    <Camera className="w-3 h-3 text-emerald-600" />
+                                                    <span>Kamera Seluler</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <FileText className="w-3 h-3 text-blue-600" />
+                                                    <span>Upload File</span>
+                                                </>
+                                            )}
+                                        </span>
                                     </div>
                                 </div>
                             </div>
 
-                            <button
-                                type="button"
-                                onClick={handleRunOcr}
-                                disabled={scanningOcr}
-                                className="w-full sm:w-auto px-5 py-3 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                            >
-                                {scanningOcr ? (
-                                    <>
-                                        <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
-                                        <span>AI Sedang Mengekstraksi Seluruh Data...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <span>Jalankan Ekstraksi</span>
-                                    </>
+                            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+                                {captureSource === 'CAMERA' && (
+                                    <button
+                                        type="button"
+                                        onClick={handleOpenCamera}
+                                        disabled={scanningOcr}
+                                        className="flex-1 sm:flex-none px-4 py-3 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                                    >
+                                        <Camera className="w-4 h-4 text-emerald-600" />
+                                        <span>Foto Ulang</span>
+                                    </button>
                                 )}
-                            </button>
+
+                                <button
+                                    type="button"
+                                    onClick={handleRunOcr}
+                                    disabled={scanningOcr}
+                                    className="flex-1 sm:flex-none px-5 py-3 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                                >
+                                    {scanningOcr ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
+                                            <span>AI Memindai OCR...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Sparkles className="w-4 h-4 text-amber-300" />
+                                            <span>{ocrScanned ? 'Pindai Ulang OCR' : 'Jalankan Ekstraksi'}</span>
+                                        </>
+                                    )}
+                                </button>
+                            </div>
                         </div>
 
                         {/* FULL STRUCTURED OCR RESULT / VERIFICATION */}
@@ -735,7 +950,20 @@ export default function UploadDokumenPage() {
                                                 })}
                                             </td>
                                             <td className="py-3.5 max-w-xs truncate text-xs text-slate-500 dark:text-slate-400 font-mono">
-                                                {doc.hasiltEkstraksi ? doc.hasiltEkstraksi.slice(0, 40) + '...' : '-'}
+                                                {(() => {
+                                                    if (!doc.hasiltEkstraksi) return '-';
+                                                    try {
+                                                        const parsedObj = JSON.parse(doc.hasiltEkstraksi);
+                                                        const parts: string[] = [];
+                                                        if (parsedObj?.detectedNik) parts.push(`NIK: ${parsedObj.detectedNik}`);
+                                                        if (parsedObj?.parsed?.nama) parts.push(parsedObj.parsed.nama);
+                                                        if (parts.length > 0) return parts.join(' • ');
+                                                        if (parsedObj?.text) return parsedObj.text.slice(0, 40) + '...';
+                                                        return parsedObj?.captureSource === 'CAMERA' ? 'Foto Kamera Seluler' : 'Data Terkirim';
+                                                    } catch {
+                                                        return doc.hasiltEkstraksi.slice(0, 40) + '...';
+                                                    }
+                                                })()}
                                             </td>
                                             <td className="py-3.5">
                                                 {doc.status === 'VALID' ? (
@@ -820,6 +1048,20 @@ export default function UploadDokumenPage() {
                         </div>
                     </div>
                 </div>
+            )}
+            {/* MODAL LIVE CAMERA SELULER */}
+            {isCameraModalOpen && (
+                <CameraCaptureModal
+                    isOpen={isCameraModalOpen}
+                    jenisDokumen={jenisDokumen}
+                    onClose={() => setIsCameraModalOpen(false)}
+                    onCaptureComplete={(capturedFile) => {
+                        processSelectedImage(capturedFile, 'CAMERA');
+                    }}
+                    onFallbackNativeCamera={() => {
+                        nativeCameraInputRef.current?.click();
+                    }}
+                />
             )}
         </div>
     );

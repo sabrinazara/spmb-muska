@@ -174,6 +174,11 @@ export default function DashboardLayout({
                     icon: UploadCloud,
                 },
                 {
+                    label: 'Kartu KIP',
+                    href: '/dashboard/kip',
+                    icon: CreditCard,
+                },
+                {
                     label: 'Status Verifikasi',
                     href: '/dashboard/status',
                     icon: CheckCircle2,
@@ -202,6 +207,7 @@ export default function DashboardLayout({
         if (pathname === '/dashboard') return 'Beranda';
         if (pathname === '/dashboard/lengkapi-data') return 'Formulir Data Siswa';
         if (pathname === '/dashboard/upload') return 'Unggah Dokumen';
+        if (pathname === '/dashboard/kip') return 'Pengajuan Kartu KIP';
         if (pathname === '/dashboard/status') return 'Status Pendaftaran';
         if (pathname === '/dashboard/kartu-ujian') return 'Kartu Peserta Ujian';
         if (pathname === '/dashboard/kelulusan') return 'Pengumuman';

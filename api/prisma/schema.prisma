@@ -19,6 +19,12 @@ enum StatusVerifikasi {
   INVALID
 }
 
+enum KipStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -27,7 +33,8 @@ model User {
   role      Role     @default(USER)
   createdAt DateTime @default(now())
 
-  pendaftaran Pendaftaran?
+  pendaftaran    Pendaftaran?
+  kipSubmissions KipSubmission[]
 }
 
 model Pendaftaran {
@@ -288,6 +295,28 @@ model GaleriSekolah {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
 }
+
+// ==========================================
+// FASE 6: PENGAJUAN KARTU INDONESIA PINTAR (KIP)
+// ==========================================
+
+model KipSubmission {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nomorKip     String    @default("")
+  namaDiKartu  String    @default("")
+  imageUrl     String
+  ocrRawText   String?   @db.Text
+  status       KipStatus @default(PENDING)
+  catatanAdmin String?   @db.Text
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
 
 
 

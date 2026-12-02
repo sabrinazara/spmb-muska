@@ -9,6 +9,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { PendaftaranModule } from './pendaftaran/pendaftaran.module';
 import { AdminModule } from './admin/admin.module';
 import { LandingPageModule } from './landing-page/landing-page.module';
+import { KipModule } from './kip/kip.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { LandingPageModule } from './landing-page/landing-page.module';
     PendaftaranModule,
     AdminModule,
     LandingPageModule,
+    KipModule,
   ],
   controllers: [AppController],
   providers: [AppService],

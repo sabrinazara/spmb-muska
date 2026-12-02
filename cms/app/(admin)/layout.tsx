@@ -27,6 +27,7 @@ import {
     HardDrive,
     Globe,
     Megaphone,
+    CreditCard,
 } from 'lucide-react';
 import { API_ENDPOINTS, getAuthHeaders } from '@/lib/api';
 
@@ -262,6 +263,12 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
                     exact: false,
                     icon: Megaphone,
                 },
+                {
+                    name: 'Penerima KIP',
+                    href: '/admin/kip',
+                    exact: false,
+                    icon: CreditCard,
+                },
             ],
         },
         {
@@ -308,6 +315,7 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
         if (pathname === '/pendaftar') return 'Kelola Data Pendaftar';
         if (pathname === '/pengaturan-kuota') return 'Manajemen Kuota Jurusan & Seleksi Ranking';
         if (pathname === '/pengumuman') return 'Manajemen Pengumuman & Kelulusan Siswa';
+        if (pathname === '/admin/kip' || pathname === '/kip') return 'Manajemen Penerima Kartu Indonesia Pintar (KIP)';
         if (pathname === '/admin-users') return 'Manajemen Administrator & Akun Panitia';
         if (pathname === '/settings') return 'Pengaturan SPMB & Jadwal Kelulusan';
         if (pathname === '/knowledge-base') return 'AI Knowledge Base Management';
@@ -446,9 +454,11 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
                                     {(isGroupOpen || isCollapsed) && (
                                         <div className="mt-1 space-y-1">
                                             {group.items.map((item) => {
-                                                const active = item.exact
-                                                    ? pathname === item.href
-                                                    : pathname === item.href || pathname.startsWith(item.href + '/');
+                                                const active =
+                                                    (item.exact
+                                                        ? pathname === item.href
+                                                        : pathname === item.href || pathname.startsWith(item.href + '/')) ||
+                                                    (item.href === '/admin/kip' && pathname === '/kip');
                                                 const IconComponent = item.icon;
 
                                                 return (
