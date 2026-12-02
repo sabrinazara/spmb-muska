@@ -16,27 +16,68 @@ interface KipOcrParsed {
 }
 
 const KIP_HEADER_NOISE = [
+    'KIP',
+    'KIPK',
+    'KULIAH',
+    'DIGITAL',
     'KARTU',
     'INDONESIA',
     'PINTAR',
     'PROGRAM',
     'KEMENTERIAN',
     'KEMENDIKBUD',
+    'KEMENDIKBUDRISTEK',
     'KEMDIKBUD',
+    'KEMDIKBUDRISTEK',
+    'KEMDIKTISAINTEK',
     'PENDIDIKAN',
     'KEBUDAYAAN',
+    'RISET',
+    'TEKNOLOGI',
+    'SAINS',
+    'PUSLAPDIK',
+    'PUSAT',
+    'PEMBIAYAAN',
+    'ASESMEN',
+    'HOTLINE',
+    'JANUARI',
+    'FEBRUARI',
+    'MARET',
+    'APRIL',
+    'MEI',
+    'JUNI',
+    'JULI',
+    'AGUSTUS',
+    'SEPTEMBER',
+    'OKTOBER',
+    'NOVEMBER',
+    'DESEMBER',
     'REPUBLIK',
     'PEMERINTAH',
     'SISWA',
+    'MAHASISWA',
     'PELAJAR',
+    'PESERTA',
     'SEKOLAH',
+    'PERGURUAN',
+    'TINGGI',
     'NOMOR',
+    'KODE',
+    'REGISTRASI',
+    'PENDAFTARAN',
     'BERLAKU',
+    'MASA',
+    'TAHUN',
+    'PERIODE',
     'TERDAFTAR',
     'NISN',
     'NIK',
     'TANDA',
     'IDENTITAS',
+    'PEMEGANG',
+    'PENERIMA',
+    'ASAL',
+    'NAMA',
 ];
 
 @Injectable()
@@ -45,6 +86,37 @@ export class KipService {
         private prisma: PrismaService,
         private aiIntegrationService: AiIntegrationService,
     ) { }
+
+    private isNoiseOrCodeName(candidate: string, nomorKip: string): boolean {
+        const trimmed = (candidate || '').trim();
+        if (!trimmed || trimmed.length < 3) return true;
+
+        // Nama orang tidak boleh mengandung angka, email, atau URL
+        if (/\d|@|http|www\.|\.go\.id|\.sch\.id|\.co\.id|\.com/i.test(trimmed)) return true;
+
+        const upper = trimmed.toUpperCase();
+        const words = upper.replace(/[^A-Z\s]/g, ' ').split(/\s+/).filter(Boolean);
+        if (words.length === 0) return true;
+
+        // Tolak jika mengandung kata kunci header kartu KIP / KIP-Kuliah
+        const hasNoiseWord = words.some((w) => KIP_HEADER_NOISE.includes(w));
+        if (hasNoiseWord) return true;
+
+        // Tolak jika merupakan sisa huruf dari kode nomorKip (mis. K3QA5PK -> KQAPK)
+        const cleanNomorAlpha = (nomorKip || '').replace(/[^A-Z]/gi, '').toUpperCase();
+        if (cleanNomorAlpha.length >= 4) {
+            if (words.some((w) => w === cleanNomorAlpha || w.includes(cleanNomorAlpha))) {
+                return true;
+            }
+        }
+
+        // Nama orang di Indonesia umumnya tidak berupa satu kata singkatan konsonan semua tanpa vokal
+        if (words.some((w) => w.length >= 4 && !/[AEIOU]/.test(w))) {
+            return true;
+        }
+
+        return false;
+    }
 
     /**
      * Mengekstrak nomor KIP dan nama pemegang kartu dari teks hasil AI OCR.
@@ -60,27 +132,30 @@ export class KipService {
         // 1. Ekstraksi Nomor KIP
         let nomorKip = '';
 
-        // Pola eksplisit berlabel Nomor KIP / No. KIP / No. Kartu
+        // Pola eksplisit berlabel Nomor KIP / No. KIP / No. Kartu / KIPK (tanpa melompati baris baru)
         const labeledMatch = upperText.match(
-            /(?:NO\.?\s*KIP|NOMOR\s*KIP|KODE\s*KIP|KIP\s*NO\.?|NO\.?\s*KARTU)\s*[:=\-#.]*\s*([A-Z0-9][A-Z0-9\-\s]{4,22})/,
+            /(?:NO\.?[ ]*KIP|NOMOR[ ]*KIP|KODE[ ]*KIP|KIP[ ]*NO\.?|NO\.?[ ]*KARTU|KIPK|KIP-K)[ ]*[:=\-#.]*[ ]*([A-Z0-9][A-Z0-9\- ]{4,22})/,
         );
         if (labeledMatch?.[1]) {
-            nomorKip = labeledMatch[1].trim().replace(/\s+/g, '');
+            const candidateId = labeledMatch[1].trim().replace(/[ ]+/g, '');
+            if (candidateId.length >= 5 && /[0-9]/.test(candidateId)) {
+                nomorKip = candidateId;
+            }
         }
 
-        // Fallback pola angka panjang (10-16 digit seperti Nomor Kartu KIP / NISN / NIK di kartu)
+        // Fallback pola angka panjang (6-16 digit seperti Nomor Kartu KIP / NISN / NIK di kartu)
         if (!nomorKip) {
             const longDigits = upperText.match(/\b\d{6,16}\b/g) || [];
             const nonYearDigits = longDigits.filter((d) => !/^(19|20)\d{2}$/.test(d));
             if (nonYearDigits.length > 0) {
-                // Prioritaskan urutan digit terpanjang yang bukan tahun
                 nomorKip = nonYearDigits.sort((a, b) => b.length - a.length)[0] ?? '';
             }
         }
 
-        // Fallback kode alfanumerik 6 karakter khas Kartu Indonesia Pintar (mis. P98A7B)
+        // Fallback kode alfanumerik 6-8 karakter khas Kartu Indonesia Pintar (mis. K3QA5PK, P98A7B)
         if (!nomorKip) {
-            const alphanumCandidates = upperText.match(/\b(?=[A-Z0-9]{6,8}\b)(?=.*\d)[A-Z0-9]+\b/g) || [];
+            const alphanumCandidates =
+                upperText.match(/\b(?=[A-Z0-9]{6,8}\b)(?=.*\d)(?=.*[A-Z])[A-Z0-9]+\b/g) || [];
             if (alphanumCandidates.length > 0) {
                 nomorKip = alphanumCandidates[0] ?? '';
             }
@@ -94,44 +169,59 @@ export class KipService {
         }
 
         // 2. Ekstraksi Nama Pemegang Kartu
-        let namaDiKartu =
-            parsedData?.nama && parsedData.nama !== '-'
-                ? String(parsedData.nama).trim()
-                : '';
+        let namaDiKartu = '';
+        if (parsedData?.nama && parsedData.nama !== '-') {
+            const candidateFromParser = String(parsedData.nama).trim();
+            if (!this.isNoiseOrCodeName(candidateFromParser, nomorKip)) {
+                namaDiKartu = candidateFromParser;
+            }
+        }
 
         if (!namaDiKartu) {
-            for (const line of lines) {
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
                 const upperLine = line.toUpperCase();
                 if (
-                    upperLine.includes('NAMA') &&
-                    !['SEKOLAH', 'IBU', 'AYAH', 'ORTU'].some((skip) => upperLine.includes(skip))
+                    /\bNAMA\b/.test(upperLine) &&
+                    !['SEKOLAH', 'IBU', 'AYAH', 'ORTU', 'PERGURUAN'].some((skip) =>
+                        upperLine.includes(skip),
+                    )
                 ) {
-                    const cleaned = line
-                        .replace(/^.*?NAMA(?:\s*(?:SISWA|PENERIMA|LENGKAP|PEMEGANG))?\s*[:=~.\-]*\s*/i, '')
-                        .replace(/[^A-Za-z\s.'`]/g, '')
+                    const sameLine = line
+                        .replace(
+                            /^.*?NAMA(?:\s*(?:SISWA|MAHASISWA|PENERIMA|LENGKAP|PEMEGANG|PESERTA))?\s*[:=~.\-]*\s*/i,
+                            '',
+                        )
                         .trim();
-                    if (cleaned.length >= 3) {
-                        namaDiKartu = cleaned;
+
+                    if (sameLine && !this.isNoiseOrCodeName(sameLine, nomorKip)) {
+                        namaDiKartu = sameLine.replace(/[^A-Za-z\s.'`]/g, ' ').replace(/\s+/g, ' ').trim();
+                        break;
+                    }
+
+                    // Jika nilai nama berada tepat pada baris di bawah label "Nama"
+                    const nextLine = lines[i + 1];
+                    if (nextLine && !this.isNoiseOrCodeName(nextLine, nomorKip)) {
+                        namaDiKartu = nextLine.replace(/[^A-Za-z\s.'`]/g, ' ').replace(/\s+/g, ' ').trim();
                         break;
                     }
                 }
             }
         }
 
-        // Heuristik baris nama kapital penuh pada kartu KIP jika label "Nama:" tidak tercetak
+        // Heuristik baris nama murni huruf tanpa angka/kode kartu jika label "Nama:" tidak tercetak
         if (!namaDiKartu) {
             for (const line of lines) {
-                const candidate = line.replace(/[^A-Za-z\s.'`]/g, '').trim();
+                // Pastikan baris mentah tidak mengandung angka atau kode campuran huruf-angka sebelum dibersihkan
+                if (/\d/.test(line)) continue;
+
+                const candidate = line.replace(/[^A-Za-z\s.'`]/g, ' ').replace(/\s+/g, ' ').trim();
                 const words = candidate.split(/\s+/).filter(Boolean);
-                const upperCand = candidate.toUpperCase();
-                const containsHeaderNoise = KIP_HEADER_NOISE.some((kw) =>
-                    upperCand.includes(kw),
-                );
                 if (
                     words.length >= 2 &&
                     words.length <= 5 &&
                     candidate.length >= 6 &&
-                    !containsHeaderNoise
+                    !this.isNoiseOrCodeName(candidate, nomorKip)
                 ) {
                     namaDiKartu = candidate;
                     break;
@@ -356,36 +446,45 @@ export class KipService {
             ];
         }
 
-        const [items, total, pending, verified, rejected] = await Promise.all([
-            this.prisma.kipSubmission.findMany({
-                where,
-                include: {
-                    user: {
-                        select: {
-                            id: true,
-                            nama: true,
-                            email: true,
-                            pendaftaran: {
-                                select: {
-                                    id: true,
-                                    nomorPendaftaran: true,
-                                    namaLengkap: true,
-                                    nisn: true,
-                                    nik: true,
-                                    jurusan: true,
-                                    noHpWa: true,
-                                },
+        const items = await this.prisma.kipSubmission.findMany({
+            where,
+            include: {
+                user: {
+                    select: {
+                        id: true,
+                        nama: true,
+                        email: true,
+                        pendaftaran: {
+                            select: {
+                                id: true,
+                                nomorPendaftaran: true,
+                                namaLengkap: true,
+                                nisn: true,
+                                nik: true,
+                                jurusan: true,
+                                noHpWa: true,
                             },
                         },
                     },
                 },
-                orderBy: { createdAt: 'desc' },
-            }),
-            this.prisma.kipSubmission.count(),
-            this.prisma.kipSubmission.count({ where: { status: KipStatus.PENDING } }),
-            this.prisma.kipSubmission.count({ where: { status: KipStatus.VERIFIED } }),
-            this.prisma.kipSubmission.count({ where: { status: KipStatus.REJECTED } }),
-        ]);
+            },
+            orderBy: { createdAt: 'desc' },
+        });
+
+        const grouped = await this.prisma.kipSubmission.groupBy({
+            by: ['status'],
+            _count: { status: true },
+        });
+
+        let pending = 0;
+        let verified = 0;
+        let rejected = 0;
+        for (const row of grouped) {
+            if (row.status === KipStatus.PENDING) pending = row._count.status;
+            else if (row.status === KipStatus.VERIFIED) verified = row._count.status;
+            else if (row.status === KipStatus.REJECTED) rejected = row._count.status;
+        }
+        const total = pending + verified + rejected;
 
         return {
             items,

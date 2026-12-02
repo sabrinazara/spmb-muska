@@ -567,26 +567,26 @@ export default function UploadDokumenPage() {
 
                 {/* Preview & OCR Button */}
                 {previewUrl && !compressing && (
-                    <div className="p-4 sm:p-6 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in duration-200">
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                            <div className="flex items-center gap-4 min-w-0">
-                                <div className="w-24 h-24 sm:w-28 sm:h-28 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shrink-0 shadow-xs flex items-center justify-center">
-                                    <img src={previewUrl} alt="Preview Dokumen" className="w-full h-full object-cover" />
+                    <div className="p-3.5 sm:p-6 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in duration-200 overflow-hidden">
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 w-full min-w-0">
+                            <div className="flex items-start sm:items-center gap-3 sm:gap-4 w-full min-w-0 flex-1 overflow-hidden">
+                                <div className="w-20 h-20 sm:w-28 sm:h-28 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shrink-0 shadow-xs flex items-center justify-center p-1">
+                                    <img src={previewUrl} alt="Preview Dokumen" className="w-full h-full object-contain" />
                                 </div>
-                                <div className="min-w-0">
-                                    <div className="text-sm font-bold text-slate-900 dark:text-white truncate max-w-[220px] sm:max-w-xs">
+                                <div className="min-w-0 flex-1 overflow-hidden">
+                                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
                                         {file?.name}
                                     </div>
-                                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 space-y-0.5">
+                                    <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 space-y-0.5 break-words">
                                         <div>
                                             Ukuran kirim: <strong className="text-slate-700 dark:text-slate-200">{formatFileSize(file?.size || 0)}</strong>
                                             {compressionInfo?.wasCompressed && (
-                                                <span className="ml-1 text-emerald-700 dark:text-emerald-400">
+                                                <span className="ml-1 text-emerald-700 dark:text-emerald-400 block sm:inline">
                                                     (dikompresi dari {formatFileSize(compressionInfo.originalSize)})
                                                 </span>
                                             )}
                                         </div>
-                                        <div>Tipe: {file?.type || 'image/jpeg'}</div>
+                                        <div className="truncate">Tipe: {file?.type || 'image/jpeg'}</div>
                                     </div>
                                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                         <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-md inline-flex items-center gap-1">

@@ -87,9 +87,21 @@ export default function KipSiswaPage() {
                 }),
             ]);
 
+            if (resKip.status === 401 || resKip.status === 403) {
+                localStorage.removeItem('access_token');
+                router.push('/login');
+                return;
+            }
+
             if (resKip.ok) {
                 const kipData = await resKip.json();
                 setSubmissions(kipData?.items || []);
+            } else {
+                const errBody = await resKip.json().catch(() => null);
+                setAlert({
+                    type: 'warning',
+                    text: errBody?.message || 'Riwayat pengajuan KIP belum dapat dimuat dari server.',
+                });
             }
             if (resSaya.ok) {
                 const sayaData = await resSaya.json();
@@ -150,7 +162,8 @@ export default function KipSiswaPage() {
             if (res.ok) {
                 const rawText = result.ocrRawText || '';
                 const detectedNomor = result.nomorKip || '';
-                const detectedNama = result.namaDiKartu || studentName || '';
+                const ocrNama = result.namaDiKartu || '';
+                const detectedNama = ocrNama || studentName || '';
 
                 setOcrRawText(rawText);
                 setNomorKip(detectedNomor);
@@ -161,6 +174,11 @@ export default function KipSiswaPage() {
                     setAlert({
                         type: 'warning',
                         text: 'Pemindaian AI OCR belum membaca teks kartu KIP dengan jelas. Silakan isi atau koreksi Nomor KIP dan Nama di Kartu secara manual di bawah.',
+                    });
+                } else if (!detectedNomor || !ocrNama) {
+                    setAlert({
+                        type: 'warning',
+                        text: 'Sebagian data kartu KIP belum terbaca penuh oleh OCR. Mohon periksa dan lengkapi Nomor KIP serta Nama di Kartu sesuai fisik kartu sebelum mengirim.',
                     });
                 } else {
                     setAlert({
@@ -429,7 +447,7 @@ export default function KipSiswaPage() {
             {/* FORM UPLOAD & CAMERA KIP + OCR */}
             <form
                 onSubmit={handleSubmitKip}
-                className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xs space-y-6"
+                className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 lg:p-8 shadow-xs space-y-6 overflow-hidden"
             >
                 <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
                     <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white font-extrabold flex items-center justify-center shadow-xs">
@@ -504,21 +522,21 @@ export default function KipSiswaPage() {
 
                 {/* Preview Foto & Hasil Ekstraksi OCR */}
                 {previewUrl && !compressing && (
-                    <div className="p-4 sm:p-6 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5 animate-in fade-in duration-200">
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                            <div className="flex items-center gap-4 min-w-0">
-                                <div className="w-28 h-20 sm:w-32 sm:h-22 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shrink-0 shadow-xs flex items-center justify-center">
-                                    <img src={previewUrl} alt="Preview Kartu KIP" className="w-full h-full object-cover" />
+                    <div className="p-3.5 sm:p-6 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5 animate-in fade-in duration-200 overflow-hidden">
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 w-full min-w-0">
+                            <div className="flex items-start sm:items-center gap-3 sm:gap-4 w-full min-w-0 flex-1 overflow-hidden">
+                                <div className="w-20 h-16 sm:w-28 sm:h-20 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shrink-0 shadow-xs flex items-center justify-center p-1">
+                                    <img src={previewUrl} alt="Preview Kartu KIP" className="w-full h-full object-contain" />
                                 </div>
-                                <div className="min-w-0">
-                                    <div className="text-sm font-bold text-slate-900 dark:text-white truncate max-w-[220px] sm:max-w-xs">
+                                <div className="min-w-0 flex-1 overflow-hidden">
+                                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
                                         {file?.name}
                                     </div>
-                                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                    <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words">
                                         Ukuran kirim: <strong className="text-slate-700 dark:text-slate-200">{formatFileSize(file?.size || 0)}</strong>
                                         {compressionInfo?.wasCompressed && (
-                                            <span className="ml-1 text-emerald-700 dark:text-emerald-400">
-                                                (dikompresi dari {formatFileSize(compressionInfo.originalSize)})
+                                            <span className="ml-1 text-emerald-700 dark:text-emerald-400 block sm:inline">
+                                                (kompresi dari {formatFileSize(compressionInfo.originalSize)})
                                             </span>
                                         )}
                                     </div>
