@@ -251,3 +251,33 @@ html::-webkit-scrollbar-corner {
   height: 0;
 }
 
+/* Print Styles for Rekap & Cetak Nilai Guru CBT */
+@media print {
+  aside,
+  header,
+  nav {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .print\:flex {
+    display: flex !important;
+  }
+}
+

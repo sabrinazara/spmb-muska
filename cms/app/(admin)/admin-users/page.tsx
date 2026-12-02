@@ -41,12 +41,14 @@ export default function AdminUsersPage() {
     const [submittingAdd, setSubmittingAdd] = useState(false);
 
     // Modal state for editing admin
+    const [role, setRole] = useState<'ADMIN' | 'GURU'>('ADMIN');
+
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [editingAdmin, setEditingAdmin] = useState<AdminAccount | null>(null);
     const [editNama, setEditNama] = useState('');
     const [editEmail, setEditEmail] = useState('');
     const [editPassword, setEditPassword] = useState('');
-    const [editRole, setEditRole] = useState<'ADMIN' | 'USER'>('ADMIN');
+    const [editRole, setEditRole] = useState<'ADMIN' | 'GURU' | 'USER'>('ADMIN');
     const [submittingEdit, setSubmittingEdit] = useState(false);
 
     // Current logged in user ID to prevent self-deletion
@@ -97,16 +99,32 @@ export default function AdminUsersPage() {
             const res = await fetch(API_ENDPOINTS.ADMIN.USERS, {
                 method: 'POST',
                 headers: getAuthHeaders(),
-                body: JSON.stringify({ nama: nama.trim(), email: email.trim().toLowerCase(), password }),
+                body: JSON.stringify({
+                    nama: nama.trim(),
+                    email: email.trim().toLowerCase(),
+                    password,
+                    role,
+                }),
             });
             const result = await res.json();
 
             if (res.ok) {
-                setActionMsg({ type: 'success', text: result.message || 'Administrator baru berhasil ditambahkan.' });
-                cmsToast.update(`Akun administrator "${nama.trim()}" berhasil dibuat.`, 'Administrator Ditambahkan');
+                setActionMsg({
+                    type: 'success',
+                    text:
+                        result.message ||
+                        (role === 'GURU'
+                            ? 'Akun Guru Penilai CBT baru berhasil ditambahkan.'
+                            : 'Administrator baru berhasil ditambahkan.'),
+                });
+                cmsToast.update(
+                    `Akun ${role === 'GURU' ? 'Guru Penilai CBT' : 'administrator'} "${nama.trim()}" berhasil dibuat.`,
+                    role === 'GURU' ? 'Guru Ditambahkan' : 'Administrator Ditambahkan',
+                );
                 setNama('');
                 setEmail('');
                 setPassword('');
+                setRole('ADMIN');
                 setIsAddModalOpen(false);
                 fetchAdmins();
             } else {
@@ -125,7 +143,9 @@ export default function AdminUsersPage() {
         setEditingAdmin(admin);
         setEditNama(admin.nama);
         setEditEmail(admin.email);
-        setEditRole(admin.role === 'USER' ? 'USER' : 'ADMIN');
+        setEditRole(
+            admin.role === 'GURU' ? 'GURU' : admin.role === 'USER' ? 'USER' : 'ADMIN'
+        );
         setEditPassword('');
         setIsEditModalOpen(true);
     };
@@ -251,7 +271,7 @@ export default function AdminUsersPage() {
                         className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
                     >
                         <UserPlus className="w-4 h-4" />
-                        <span>Tambah Admin</span>
+                        <span>Tambah Staf / Guru</span>
                     </button>
                 </div>
             </div>
@@ -309,9 +329,15 @@ export default function AdminUsersPage() {
                                             {item.email}
                                         </td>
                                         <td className="py-3.5 px-4">
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                            <span
+                                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                                    item.role === 'GURU'
+                                                        ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30'
+                                                        : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                                                }`}
+                                            >
                                                 <Shield className="w-3 h-3" />
-                                                <span>{item.role}</span>
+                                                <span>{item.role === 'GURU' ? 'GURU PENILAI CBT' : item.role}</span>
                                             </span>
                                         </td>
                                         <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400">
@@ -373,7 +399,7 @@ export default function AdminUsersPage() {
                         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                 <UserPlus className="w-4 h-4 text-emerald-500" />
-                                <span>Tambah Administrator Baru</span>
+                                <span>Tambah Akun Admin / Guru CBT</span>
                             </h3>
                             <button
                                 onClick={() => setIsAddModalOpen(false)}
@@ -416,6 +442,20 @@ export default function AdminUsersPage() {
                                         className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                                     />
                                 </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                    Peran (Hak Akses) *
+                                </label>
+                                <select
+                                    value={role}
+                                    onChange={(e) => setRole(e.target.value as 'ADMIN' | 'GURU')}
+                                    className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
+                                >
+                                    <option value="ADMIN">ADMIN (Panitia Penerimaan & CMS Penuh)</option>
+                                    <option value="GURU">GURU (Tim Penguji & Penilai CBT)</option>
+                                </select>
                             </div>
 
                             <div>
@@ -532,6 +572,7 @@ export default function AdminUsersPage() {
                                     className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
                                 >
                                     <option value="ADMIN">ADMIN (Panitia Penerimaan & Verifikator)</option>
+                                    <option value="GURU">GURU (Tim Penguji & Penilai CBT)</option>
                                     <option value="USER">USER (Hak Akses Siswa Standar)</option>
                                 </select>
                             </div>

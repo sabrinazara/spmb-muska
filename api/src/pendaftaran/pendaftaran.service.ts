@@ -612,6 +612,11 @@ export class PendaftaranService {
             },
             include: {
                 user: { select: { nama: true, email: true } },
+                cbtAssessment: {
+                    include: {
+                        dinilaiOleh: { select: { id: true, nama: true } },
+                    },
+                },
             },
         });
 
@@ -628,6 +633,9 @@ export class PendaftaranService {
             ? `${pendaftaran.nik.slice(0, 6)}******${pendaftaran.nik.slice(-2)}`
             : '-';
 
+        const jurusanFinal = pendaftaran.cbtAssessment?.jurusanDiterima || pendaftaran.jurusan;
+        const nilaiFinal = pendaftaran.cbtAssessment?.nilaiAkhir ?? pendaftaran.nilaiUjian ?? null;
+
         return {
             dibuka: true,
             ditemukan: true,
@@ -638,13 +646,32 @@ export class PendaftaranService {
                 nisn: pendaftaran.nisn,
                 nik: maskedNik,
                 sekolahAsal: pendaftaran.sekolahAsal || '-',
-                jurusan: pendaftaran.jurusan,
+                jurusan: jurusanFinal,
+                jurusanPilihan: pendaftaran.jurusan,
                 statusKelulusan: pendaftaran.statusKelulusan || 'MENUNGGU',
                 statusVerifikasi: pendaftaran.status,
-                nilaiUjian: pendaftaran.nilaiUjian ?? null,
+                nilaiUjian: nilaiFinal,
                 jadwalUjian: pendaftaran.jadwalUjian || '-',
                 ruangUjian: pendaftaran.ruangUjian || '-',
                 catatanVerifikasi: pendaftaran.catatanVerifikasi || null,
+                cbtAssessment: pendaftaran.cbtAssessment
+                    ? {
+                          id: pendaftaran.cbtAssessment.id,
+                          nilaiAkademik: pendaftaran.cbtAssessment.nilaiAkademik,
+                          nilaiMinatKejuruan: pendaftaran.cbtAssessment.nilaiMinatKejuruan,
+                          nilaiWawancaraBtq: pendaftaran.cbtAssessment.nilaiWawancaraBtq,
+                          nilaiAkhir: pendaftaran.cbtAssessment.nilaiAkhir,
+                          kkm: pendaftaran.cbtAssessment.kkm,
+                          statusProgres: pendaftaran.cbtAssessment.statusProgres,
+                          statusKelulusan: pendaftaran.cbtAssessment.statusKelulusan,
+                          jurusanDiterima: pendaftaran.cbtAssessment.jurusanDiterima,
+                          catatanGuru: pendaftaran.cbtAssessment.catatanGuru,
+                          dinilaiPada: pendaftaran.cbtAssessment.dinilaiPada,
+                          dinilaiOleh: pendaftaran.cbtAssessment.dinilaiOleh
+                              ? { nama: pendaftaran.cbtAssessment.dinilaiOleh.nama || 'Tim Penguji CBT' }
+                              : null,
+                      }
+                    : null,
                 tanggalPengumuman: settings.tanggalPengumuman,
                 tahunAjaran: settings.tahunAjaran,
                 judulPengumuman: settings.judulPengumuman,
@@ -671,7 +698,7 @@ export class PendaftaranService {
                     { nomorPendaftaran: { equals: clean, mode: 'insensitive' } },
                 ],
             },
-            include: { user: true },
+            include: { user: true, cbtAssessment: true },
         });
 
         if (!pendaftaran) {
@@ -685,8 +712,10 @@ export class PendaftaranService {
         const nomorPendaftaran = pendaftaran.nomorPendaftaran || 'MUSKA-' + pendaftaran.nisn.slice(-4);
         const nama = pendaftaran.namaLengkap || pendaftaran.user?.nama || 'Calon Siswa';
         const tahunAjaran = settings.tahunAjaran || '2026/2027';
+        const acceptedJurusan = pendaftaran.cbtAssessment?.jurusanDiterima || pendaftaran.jurusan;
+        const finalNilai = pendaftaran.cbtAssessment?.nilaiAkhir ?? pendaftaran.nilaiUjian;
 
-        const qrText = `SURAT KETERANGAN LULUS RESMI | SPMB SMK Muhammadiyah Sekampung ${tahunAjaran} | No: ${nomorPendaftaran} | NISN: ${pendaftaran.nisn} | Nama: ${nama} | Jurusan: ${pendaftaran.jurusan} | STATUS: RESMI DITERIMA`;
+        const qrText = `SURAT KETERANGAN LULUS RESMI | SPMB SMK Muhammadiyah Sekampung ${tahunAjaran} | No: ${nomorPendaftaran} | NISN: ${pendaftaran.nisn} | Nama: ${nama} | Jurusan: ${acceptedJurusan} | STATUS: RESMI DITERIMA`;
         const qrDataUrl = await QRCode.toDataURL(qrText, { margin: 1, width: 110 });
         const qrBuffer = Buffer.from(qrDataUrl.split(',')[1], 'base64');
 
@@ -754,8 +783,8 @@ export class PendaftaranService {
                 ['Nomor Pendaftaran / Ujian', `:  ${nomorPendaftaran}`],
                 ['NISN', `:  ${pendaftaran.nisn}`],
                 ['Asal Sekolah', `:  ${pendaftaran.sekolahAsal || '-'}`],
-                ['Program / Kompetensi Keahlian', `:  ${pendaftaran.jurusan}`],
-                ['Nilai Hasil Ujian CBT', `:  ${pendaftaran.nilaiUjian !== null && pendaftaran.nilaiUjian !== undefined ? pendaftaran.nilaiUjian : '85.0'} / 100`],
+                ['Program / Kompetensi Keahlian', `:  ${acceptedJurusan}`],
+                ['Nilai Hasil Ujian CBT', `:  ${finalNilai !== null && finalNilai !== undefined ? finalNilai : '85.0'} / 100`],
             ];
 
             items.forEach(([lbl, val], idx) => {

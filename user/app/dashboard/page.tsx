@@ -21,7 +21,9 @@ import {
     FileCheck,
 } from 'lucide-react';
 import { API_ENDPOINTS } from '@/lib/api';
+import { CBT_API_ENDPOINTS, CbtAssessmentData } from '@/lib/cbt-api';
 import DashboardHeroLottie from '@/components/DashboardHeroLottie';
+import CbtResultCard from '@/components/CbtResultCard';
 
 interface DokumenItem {
     id: string;
@@ -57,6 +59,7 @@ interface PendaftaranData {
 
 export default function DashboardBeranda() {
     const [pendaftaran, setPendaftaran] = useState<PendaftaranData | null>(null);
+    const [cbtAssessment, setCbtAssessment] = useState<CbtAssessmentData | null>(null);
     const [tahunAjaran, setTahunAjaran] = useState<string>('2026/2027');
     const [loading, setLoading] = useState(true);
 
@@ -73,6 +76,17 @@ export default function DashboardBeranda() {
 
         const token = localStorage.getItem('access_token');
         if (!token) return;
+
+        fetch(CBT_API_ENDPOINTS.STUDENT.SAYA, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+            .then(res => (res.ok ? res.json() : null))
+            .then(data => {
+                if (data && data.cbtAssessment) {
+                    setCbtAssessment(data.cbtAssessment);
+                }
+            })
+            .catch(() => {});
 
         fetch(API_ENDPOINTS.PENDAFTARAN.SAYA, {
             headers: { Authorization: `Bearer ${token}` },
@@ -372,6 +386,24 @@ export default function DashboardBeranda() {
                     </Link>
                 </div>
             </div>
+
+            {/* Transparansi Progres & Hasil Penilaian CBT */}
+            {pendaftaran && (
+                <CbtResultCard
+                    assessment={cbtAssessment}
+                    studentInfo={{
+                        namaLengkap: pendaftaran.namaLengkap || pendaftaran.user?.nama,
+                        nomorPendaftaran:
+                            pendaftaran.nomorPendaftaran ||
+                            (pendaftaran.nisn ? `MUSKA-${pendaftaran.nisn.slice(-4)}` : '-'),
+                        nisn: pendaftaran.nisn,
+                        sekolahAsal: pendaftaran.sekolahAsal,
+                        jurusanPilihan: pendaftaran.jurusan,
+                    }}
+                    tahunAjaran={tahunAjaran}
+                    title="Transparansi Hasil & Progres Seleksi CBT"
+                />
+            )}
 
             {/* Grid 2 Kolom: Detail Biodata & Status Verifikasi */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

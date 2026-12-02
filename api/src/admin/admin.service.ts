@@ -643,7 +643,7 @@ export class AdminService {
      */
     async getAdminUsers() {
         return this.prisma.user.findMany({
-            where: { role: 'ADMIN' },
+            where: { role: { in: ['ADMIN', 'GURU'] } },
             select: {
                 id: true,
                 email: true,
@@ -656,18 +656,23 @@ export class AdminService {
     }
 
     /**
-     * Menambahkan akun Administrator baru
+     * Menambahkan akun Administrator atau Guru Penilai CBT baru
      */
     async createAdminUser(
-        data: { nama: string; email: string; password?: string },
+        data: { nama: string; email: string; password?: string; role?: string },
         adminUser: { sub: string; email: string }
     ) {
         const email = data.email?.trim().toLowerCase();
         const nama = data.nama?.trim();
         const rawPassword = data.password || 'password123';
+        const requestedRole = (data.role || 'ADMIN').toUpperCase();
 
         if (!email || !nama) {
             throw new BadRequestException('Nama dan email wajib diisi');
+        }
+
+        if (requestedRole !== 'ADMIN' && requestedRole !== 'GURU') {
+            throw new BadRequestException('Role staf harus ADMIN atau GURU');
         }
 
         const existing = await this.prisma.user.findUnique({ where: { email } });
@@ -683,7 +688,7 @@ export class AdminService {
                 email,
                 nama,
                 password: hashedPassword,
-                role: 'ADMIN',
+                role: requestedRole as any,
             },
             select: {
                 id: true,
@@ -698,14 +703,16 @@ export class AdminService {
             data: {
                 adminId: adminUser.sub,
                 adminNama: adminUser.email,
-                aksi: 'TAMBAH_ADMIN',
-                detail: `Menambahkan akun admin baru: ${email} (${nama})`,
+                aksi: requestedRole === 'GURU' ? 'TAMBAH_GURU' : 'TAMBAH_ADMIN',
+                detail: `Menambahkan akun ${requestedRole} baru: ${email} (${nama})`,
                 targetUser: email,
             }
         });
 
         return {
-            message: 'Akun administrator berhasil dibuat',
+            message: requestedRole === 'GURU'
+                ? 'Akun Guru Penilai CBT berhasil dibuat'
+                : 'Akun administrator berhasil dibuat',
             user: newUser,
         };
     }
@@ -769,7 +776,7 @@ export class AdminService {
             const bcrypt = await import('bcrypt');
             updateData.password = await bcrypt.hash(data.password.trim(), 10);
         }
-        if (data.role && (data.role === 'ADMIN' || data.role === 'USER')) {
+        if (data.role && (data.role === 'ADMIN' || data.role === 'GURU' || data.role === 'USER')) {
             updateData.role = data.role as any;
         }
 

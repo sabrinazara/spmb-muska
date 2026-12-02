@@ -178,7 +178,7 @@ export class AdminController {
 
     @Post('users')
     async createAdminUser(
-        @Body() body: { nama: string; email: string; password?: string },
+        @Body() body: { nama: string; email: string; password?: string; role?: string },
         @Request() req: any,
     ) {
         return this.adminService.createAdminUser(body, req.user);

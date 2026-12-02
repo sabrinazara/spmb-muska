@@ -124,8 +124,8 @@ export default function AdminLoginPage() {
                 throw new Error(data.message || 'Kredensial login tidak valid');
             }
 
-            if (data.role !== 'ADMIN') {
-                throw new Error('Akses ditolak: Akun ini tidak memiliki hak akses Administrator Panitia SPMB.');
+            if (data.role !== 'ADMIN' && data.role !== 'GURU') {
+                throw new Error('Akses ditolak: Akun ini tidak memiliki hak akses Panitia maupun Guru Penguji CBT.');
             }
 
             // Simpan token & profil admin
@@ -137,7 +137,7 @@ export default function AdminLoginPage() {
                 role: data.role,
             }));
 
-            router.push('/');
+            router.push(data.role === 'GURU' ? '/guru/penilaian-cbt' : '/');
         } catch (err: any) {
             setErrorMsg(err.message || 'Gagal terhubung ke server backend');
         } finally {

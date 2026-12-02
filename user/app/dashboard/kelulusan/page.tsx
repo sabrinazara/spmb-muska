@@ -22,6 +22,8 @@ import {
     Loader2,
 } from 'lucide-react';
 import { API_ENDPOINTS } from '@/lib/api';
+import { CBT_API_ENDPOINTS, CbtAssessmentData } from '@/lib/cbt-api';
+import CbtResultCard from '@/components/CbtResultCard';
 
 interface PengumumanSetting {
     dibuka: boolean;
@@ -51,6 +53,7 @@ interface TimeLeft {
 export default function PengumumanKelulusanPage() {
     const [setting, setSetting] = useState<PengumumanSetting | null>(null);
     const [student, setStudent] = useState<StudentData | null>(null);
+    const [cbtAssessment, setCbtAssessment] = useState<CbtAssessmentData | null>(null);
     const [loading, setLoading] = useState(true);
     const [timeLeft, setTimeLeft] = useState<TimeLeft>({ days: 0, hours: 0, minutes: 0, seconds: 0, isPassed: false });
     const [showPassedModal, setShowPassedModal] = useState(false);
@@ -72,14 +75,25 @@ export default function PengumumanKelulusanPage() {
                 setSetting(settingData);
             }
 
-            // 2. Fetch student status
+            // 2. Fetch student status & CBT transparency data
             if (token) {
-                const resStudent = await fetch(API_ENDPOINTS.PENDAFTARAN.SAYA, {
-                    headers: { Authorization: `Bearer ${token}` },
-                });
+                const [resStudent, resCbt] = await Promise.all([
+                    fetch(API_ENDPOINTS.PENDAFTARAN.SAYA, {
+                        headers: { Authorization: `Bearer ${token}` },
+                    }),
+                    fetch(CBT_API_ENDPOINTS.STUDENT.SAYA, {
+                        headers: { Authorization: `Bearer ${token}` },
+                    }),
+                ]);
                 if (resStudent.ok) {
                     const studentData = await resStudent.json();
                     setStudent(studentData);
+                }
+                if (resCbt.ok) {
+                    const cbtData = await resCbt.json();
+                    if (cbtData && cbtData.cbtAssessment) {
+                        setCbtAssessment(cbtData.cbtAssessment);
+                    }
                 }
             }
         } catch (e) {
@@ -270,7 +284,7 @@ export default function PengumumanKelulusanPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-emerald-600/60 text-xs">
                                 <div className="bg-white/10 backdrop-blur-xs p-4 rounded-xl border border-white/10">
                                     <span className="text-emerald-200 text-[10px] uppercase font-bold tracking-wider">Program Keahlian Diterima:</span>
-                                    <div className="text-sm font-bold text-white mt-1">{student.jurusan}</div>
+                                    <div className="text-sm font-bold text-white mt-1">{cbtAssessment?.jurusanDiterima || student.jurusan}</div>
                                 </div>
                                 <div className="bg-white/10 backdrop-blur-xs p-4 rounded-xl border border-white/10">
                                     <span className="text-emerald-200 text-[10px] uppercase font-bold tracking-wider">Nomor Registrasi / NISN:</span>
@@ -278,7 +292,7 @@ export default function PengumumanKelulusanPage() {
                                 </div>
                                 <div className="bg-white/10 backdrop-blur-xs p-4 rounded-xl border border-white/10">
                                     <span className="text-emerald-200 text-[10px] uppercase font-bold tracking-wider">Nilai Ujian Seleksi CBT:</span>
-                                    <div className="text-sm font-bold text-amber-300 mt-1 font-mono">{student.nilaiUjian ?? '85.00'} / 100</div>
+                                    <div className="text-sm font-bold text-amber-300 mt-1 font-mono">{cbtAssessment?.nilaiAkhir ?? student.nilaiUjian ?? '85.00'} / 100</div>
                                 </div>
                             </div>
                         </div>
@@ -337,6 +351,21 @@ export default function PengumumanKelulusanPage() {
                         </div>
                     )}
                 </div>
+            )}
+
+            {/* TRANSPARANSI PENILAIAN CBT & CETAK BUKTI */}
+            {student && (
+                <CbtResultCard
+                    assessment={cbtAssessment}
+                    studentInfo={{
+                        namaLengkap: student.namaLengkap,
+                        nomorPendaftaran: student.nomorPendaftaran,
+                        nisn: student.nisn,
+                        jurusanPilihan: student.jurusan,
+                    }}
+                    tahunAjaran={setting?.tahunAjaran}
+                    title="Transparansi Rincian Nilai CBT & Cetak Bukti Hasil"
+                />
             )}
 
             {/* POPUP MODAL 1: LULUS (PANDUAN DAFTAR ULANG OFFLINE) */}

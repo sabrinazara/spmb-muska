@@ -10,6 +10,7 @@ import { PendaftaranModule } from './pendaftaran/pendaftaran.module';
 import { AdminModule } from './admin/admin.module';
 import { LandingPageModule } from './landing-page/landing-page.module';
 import { KipModule } from './kip/kip.module';
+import { CbtModule } from './cbt/cbt.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { KipModule } from './kip/kip.module';
     AdminModule,
     LandingPageModule,
     KipModule,
+    CbtModule,
   ],
   controllers: [AppController],
   providers: [AppService],

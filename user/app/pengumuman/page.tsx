@@ -31,6 +31,9 @@ import LandingFooter from '@/components/LandingFooter';
 import ChatbotRAG from '@/components/ChatbotRAG';
 import { API_ENDPOINTS } from '@/lib/api';
 
+import CbtResultCard from '@/components/CbtResultCard';
+import type { CbtAssessmentData } from '@/lib/cbt-api';
+
 interface PengumumanSetting {
     pengumumanDibuka: boolean;
     tanggalPengumuman: string;
@@ -49,12 +52,14 @@ interface KelulusanData {
     nik?: string;
     sekolahAsal: string;
     jurusan: string;
+    jurusanPilihan?: string;
     statusKelulusan: 'LULUS' | 'TIDAK_LULUS' | 'CADANGAN' | 'MENUNGGU';
     statusVerifikasi?: string;
     nilaiUjian?: number | null;
     jadwalUjian?: string;
     ruangUjian?: string;
     catatanVerifikasi?: string | null;
+    cbtAssessment?: CbtAssessmentData | null;
     tanggalPengumuman?: string;
     tahunAjaran?: string;
     judulPengumuman?: string;
@@ -420,6 +425,20 @@ export default function PengumumanPublikPage() {
                                     </p>
                                 </div>
                             )}
+
+                            {/* TRANSPARANSI RINCIAN PENILAIAN CBT & CETAK BUKTI */}
+                            <CbtResultCard
+                                assessment={result.cbtAssessment}
+                                studentInfo={{
+                                    namaLengkap: result.namaLengkap,
+                                    nomorPendaftaran: result.nomorPendaftaran,
+                                    nisn: result.nisn,
+                                    sekolahAsal: result.sekolahAsal,
+                                    jurusanPilihan: result.jurusanPilihan || result.jurusan,
+                                }}
+                                tahunAjaran={result.tahunAjaran || setting?.tahunAjaran}
+                                title="Transparansi Penilaian CBT & Hasil Seleksi"
+                            />
 
                             {/* DETAIL BIODATA & NILAI CARD */}
                             <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xl space-y-6">

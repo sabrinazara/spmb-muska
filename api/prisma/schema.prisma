@@ -10,6 +10,7 @@ datasource db {
 
 enum Role {
   USER
+  GURU
   ADMIN
 }
 
@@ -33,8 +34,9 @@ model User {
   role      Role     @default(USER)
   createdAt DateTime @default(now())
 
-  pendaftaran    Pendaftaran?
-  kipSubmissions KipSubmission[]
+  pendaftaran         Pendaftaran?
+  kipSubmissions      KipSubmission[]
+  cbtAssessmentsGiven CbtAssessment[] @relation("CbtDinilaiOleh")
 }
 
 model Pendaftaran {
@@ -105,7 +107,8 @@ model Pendaftaran {
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @default(now()) @updatedAt
 
-  dokumen      Dokumen[]
+  dokumen       Dokumen[]
+  cbtAssessment CbtAssessment?
 }
 
 model Jurusan {
@@ -315,6 +318,47 @@ model KipSubmission {
 
   @@index([userId])
   @@index([status])
+}
+
+// ==========================================
+// FASE 7: PENILAIAN CBT & TRANSPARANSI SELEKSI (ROLE GURU)
+// ==========================================
+
+enum CbtProgressStatus {
+  BELUM_TES
+  MENUNGGU_PENILAIAN
+  SELESAI
+}
+
+enum CbtKelulusanStatus {
+  BELUM_DINILAI
+  LULUS_PILIHAN_1
+  LULUS_PILIHAN_2
+  TIDAK_LULUS
+}
+
+model CbtAssessment {
+  id                 String             @id @default(uuid())
+  studentId          String             @unique
+  student            Pendaftaran        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  nilaiAkademik      Float              @default(0)
+  nilaiMinatKejuruan Float              @default(0)
+  nilaiWawancaraBtq  Float              @default(0)
+  nilaiAkhir         Float              @default(0)
+  kkm                Float              @default(75)
+  statusProgres      CbtProgressStatus  @default(BELUM_TES)
+  statusKelulusan    CbtKelulusanStatus @default(BELUM_DINILAI)
+  jurusanDiterima    String?
+  catatanGuru        String?            @db.Text
+  dinilaiOlehId      String?
+  dinilaiOleh        User?              @relation("CbtDinilaiOleh", fields: [dinilaiOlehId], references: [id], onDelete: SetNull)
+  dinilaiPada        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @default(now()) @updatedAt
+
+  @@index([statusProgres])
+  @@index([statusKelulusan])
+  @@index([dinilaiOlehId])
 }
 
 

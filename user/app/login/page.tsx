@@ -98,8 +98,12 @@ export default function LoginPage() {
                     })
                 );
 
-                // Arahkan langsung ke halaman dashboard pendaftaran siswa
-                router.push('/dashboard');
+                // Arahkan sesuai peran akun (GURU -> penilaian CBT, selain itu -> dashboard)
+                if (data.role === 'GURU') {
+                    router.push('/guru/penilaian-cbt');
+                } else {
+                    router.push('/dashboard');
+                }
             } else {
                 setErrorMsg(data.message || 'Email atau kata sandi tidak cocok.');
             }
