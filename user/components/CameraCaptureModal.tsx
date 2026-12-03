@@ -206,7 +206,7 @@ export default function CameraCaptureModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl bg-white dark:bg-slate-950 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[95vh]"
+        className="w-full max-w-xl bg-white dark:bg-slate-950 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-y-auto flex flex-col max-h-[92dvh]"
       >
         {/* Header Modal */}
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
@@ -316,17 +316,17 @@ export default function CameraCaptureModal({
               </button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={handleToggleCamera}
                   disabled={startingCamera || Boolean(cameraError)}
-                  className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                  className="px-3 py-2.5 sm:py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
                   title="Ganti Kamera Depan / Belakang"
                 >
-                  <SwitchCamera className="w-4 h-4 text-emerald-600" />
-                  <span className="hidden xs:inline sm:inline">
+                  <SwitchCamera className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="truncate">
                     {facingMode === 'environment' ? 'Kamera Belakang' : 'Kamera Depan'}
                   </span>
                 </button>
@@ -337,10 +337,10 @@ export default function CameraCaptureModal({
                     handleClose();
                     onFallbackNativeCamera();
                   }}
-                  className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                  className="px-3 py-2.5 sm:py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
                   title="Buka Aplikasi Kamera Bawaan HP"
                 >
-                  <Smartphone className="w-4 h-4 text-blue-600" />
+                  <Smartphone className="w-4 h-4 text-blue-600 shrink-0" />
                   <span>Kamera HP</span>
                 </button>
               </div>
@@ -349,7 +349,7 @@ export default function CameraCaptureModal({
                 type="button"
                 onClick={handleTakeSnapshot}
                 disabled={startingCamera || Boolean(cameraError)}
-                className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs sm:text-sm font-bold shadow-md inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto px-5 py-3 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm font-bold shadow-md inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
               >
                 <Camera className="w-4 h-4" />
                 <span>Ambil Foto</span>

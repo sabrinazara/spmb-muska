@@ -5,17 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
     ArrowRight,
-    Award,
     BookOpen,
     CheckCircle2,
     ClipboardCheck,
     Clock,
     Printer,
     RefreshCw,
-    TrendingUp,
     UserCircle,
     Users,
-    XCircle,
 } from 'lucide-react';
 import { API_ENDPOINTS } from '@/lib/api';
 import {
@@ -24,6 +21,7 @@ import {
     CbtKelulusanStatus,
     CbtProgressStatus,
 } from '@/lib/cbt-api';
+import GuruCbtStatsChart from '@/components/GuruCbtStatsChart';
 
 interface CbtStudentRow {
     id: string;
@@ -111,38 +109,10 @@ export default function GuruDashboardPage() {
         return () => clearTimeout(t);
     }, [loadDashboard]);
 
-    const analytics = useMemo(() => {
-        let lulus1 = 0;
-        let lulus2 = 0;
-        let tidakLulus = 0;
-        let sumScore = 0;
-        let gradedCount = 0;
-
-        for (const s of students) {
-            if (s.effectiveStatusKelulusan === 'LULUS_PILIHAN_1') lulus1 += 1;
-            else if (s.effectiveStatusKelulusan === 'LULUS_PILIHAN_2') lulus2 += 1;
-            else if (s.effectiveStatusKelulusan === 'TIDAK_LULUS') tidakLulus += 1;
-
-            if (s.cbtAssessment && s.effectiveStatusProgres === 'SELESAI') {
-                sumScore += s.cbtAssessment.nilaiAkhir;
-                gradedCount += 1;
-            }
-        }
-
-        const averageScore = gradedCount > 0 ? Number((sumScore / gradedCount).toFixed(2)) : 0;
-        const pendingQueue = students
-            .filter((s) => s.effectiveStatusProgres !== 'SELESAI')
-            .slice(0, 6);
-
-        return {
-            lulus1,
-            lulus2,
-            tidakLulus,
-            averageScore,
-            gradedCount,
-            pendingQueue,
-        };
-    }, [students]);
+    const pendingQueue = useMemo(
+        () => students.filter((s) => s.effectiveStatusProgres !== 'SELESAI').slice(0, 6),
+        [students],
+    );
 
     return (
         <div className="space-y-6">
@@ -229,60 +199,8 @@ export default function GuruDashboardPage() {
 
             {/* Statistik Kelulusan & Akses Cepat */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Breakdown Hasil Seleksi */}
-                <div className="lg:col-span-2 bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-xs space-y-5">
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                        <div>
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                <TrendingUp className="w-4 h-4 text-emerald-500" />
-                                <span>Statistik Keputusan Kelulusan CBT</span>
-                            </h3>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
-                                Rekapitulasi real-time siswa yang sudah berstatus selesai dinilai
-                            </p>
-                        </div>
-                        <div className="text-right">
-                            <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                                Rata-rata Nilai Akhir
-                            </span>
-                            <span className="text-lg font-black font-mono text-emerald-500">
-                                {analytics.averageScore} <span className="text-xs text-slate-400">/ KKM 75</span>
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 space-y-1">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                                <Award className="w-4 h-4" />
-                                <span>Lulus Pilihan 1</span>
-                            </div>
-                            <div className="text-2xl font-black text-emerald-800 dark:text-white">
-                                {analytics.lulus1}
-                            </div>
-                        </div>
-
-                        <div className="p-4 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/70 space-y-1">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-400">
-                                <Award className="w-4 h-4" />
-                                <span>Lulus Pilihan 2</span>
-                            </div>
-                            <div className="text-2xl font-black text-teal-800 dark:text-white">
-                                {analytics.lulus2}
-                            </div>
-                        </div>
-
-                        <div className="p-4 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/70 space-y-1">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-rose-700 dark:text-rose-400">
-                                <XCircle className="w-4 h-4" />
-                                <span>Tidak Lulus</span>
-                            </div>
-                            <div className="text-2xl font-black text-rose-800 dark:text-white">
-                                {analytics.tidakLulus}
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                {/* Grafik Nilai Rata-rata CBT vs Batas KKM */}
+                <GuruCbtStatsChart students={students} loading={loading} />
 
                 {/* Shortcut Menu Cards */}
                 <div className="bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-xs space-y-3">
@@ -386,8 +304,8 @@ export default function GuruDashboardPage() {
                                         </td>
                                     </tr>
                                 ))
-                            ) : analytics.pendingQueue.length > 0 ? (
-                                analytics.pendingQueue.map((item) => (
+                            ) : pendingQueue.length > 0 ? (
+                                pendingQueue.map((item) => (
                                     <tr
                                         key={item.id}
                                         className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition"
@@ -424,7 +342,7 @@ export default function GuruDashboardPage() {
                                         </td>
                                         <td className="py-3.5 px-4 text-right">
                                             <Link
-                                                href="/guru/penilaian-cbt"
+                                                href={`/guru/penilaian-cbt/${item.id}`}
                                                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
                                             >
                                                 <span>Input Nilai</span>

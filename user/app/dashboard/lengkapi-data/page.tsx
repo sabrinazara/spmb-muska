@@ -24,9 +24,13 @@ import { API_ENDPOINTS } from '@/lib/api';
 const GisMapPicker = dynamic(() => import('@/components/GisMapPicker'), {
     ssr: false,
     loading: () => (
-        <div className="w-full h-64 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 animate-pulse flex flex-col items-center justify-center text-xs text-slate-400 gap-2">
-            <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-            <span>Memuat Modul Peta GIS...</span>
+        <div className="w-full h-64 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 animate-pulse p-4 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+                <div className="h-4 w-36 rounded-md bg-slate-200 dark:bg-slate-800" />
+                <div className="h-6 w-24 rounded-lg bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="flex-1 my-3 rounded-xl bg-slate-200/70 dark:bg-slate-800/70" />
+            <div className="h-3 w-48 rounded bg-slate-200 dark:bg-slate-800" />
         </div>
     ),
 });
@@ -299,11 +303,66 @@ export default function LengkapiDataPage() {
 
     if (loading) {
         return (
-            <div className="flex flex-col items-center justify-center py-24 font-sans">
-                <div className="w-10 h-10 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
-                <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide uppercase">
-                    Memuat Data Formulir SPMB...
-                </p>
+            <div className="space-y-6 font-sans antialiased pb-12 animate-pulse">
+                {/* Skeleton Banner */}
+                <div className="rounded-3xl bg-slate-200 dark:bg-slate-800/90 p-6 sm:p-8 space-y-3">
+                    <div className="h-7 sm:h-8 w-3/4 max-w-md rounded-xl bg-slate-300 dark:bg-slate-700" />
+                    <div className="h-4 w-full max-w-xl rounded-lg bg-slate-300/80 dark:bg-slate-700/80" />
+                    <div className="h-4 w-2/3 max-w-md rounded-lg bg-slate-300/80 dark:bg-slate-700/80" />
+                </div>
+
+                {/* Skeleton 5-Step Stepper */}
+                <div className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 sm:p-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {Array.from({ length: 5 }).map((_, idx) => (
+                            <div
+                                key={idx}
+                                className="p-3 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-2"
+                            >
+                                <div className="flex items-center justify-between">
+                                    <div className="h-4 w-12 rounded bg-slate-200 dark:bg-slate-800" />
+                                    <div className="h-4 w-4 rounded bg-slate-200 dark:bg-slate-800" />
+                                </div>
+                                <div className="h-3.5 w-20 rounded bg-slate-200 dark:bg-slate-800" />
+                                <div className="h-2.5 w-24 rounded bg-slate-200/80 dark:bg-slate-800/80" />
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Skeleton Form Card */}
+                <div className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6">
+                    <div className="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+                        <div className="w-9 h-9 rounded-xl bg-slate-200 dark:bg-slate-800 shrink-0" />
+                        <div className="space-y-2 flex-1">
+                            <div className="h-5 w-52 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                            <div className="h-3 w-72 max-w-full rounded bg-slate-200/80 dark:bg-slate-800/80" />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div className="sm:col-span-2 space-y-2">
+                            <div className="h-3 w-40 rounded bg-slate-200 dark:bg-slate-800" />
+                            <div className="h-11 w-full rounded-xl bg-slate-100 dark:bg-slate-900" />
+                        </div>
+                        {Array.from({ length: 6 }).map((_, idx) => (
+                            <div key={idx} className="space-y-2">
+                                <div className="h-3 w-32 rounded bg-slate-200 dark:bg-slate-800" />
+                                <div className="h-11 w-full rounded-xl bg-slate-100 dark:bg-slate-900" />
+                            </div>
+                        ))}
+                        <div className="sm:col-span-2 space-y-2">
+                            <div className="h-3 w-44 rounded bg-slate-200 dark:bg-slate-800" />
+                            <div className="h-24 w-full rounded-xl bg-slate-100 dark:bg-slate-900" />
+                        </div>
+                        <div className="sm:col-span-2 h-52 w-full rounded-2xl bg-slate-100 dark:bg-slate-900" />
+                    </div>
+
+                    <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                        <div className="h-10 w-28 rounded-xl bg-slate-200 dark:bg-slate-800" />
+                        <div className="h-10 w-40 rounded-xl bg-slate-200 dark:bg-slate-800" />
+                    </div>
+                </div>
             </div>
         );
     }
