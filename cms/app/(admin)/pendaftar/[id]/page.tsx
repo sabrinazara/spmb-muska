@@ -364,11 +364,10 @@ function DetailPendaftarContent({ id }: { id: string }) {
             {/* Notification alert */}
             {actionMsg && (
                 <div
-                    className={`p-4 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs animate-in fade-in duration-200 ${
-                        actionMsg.type === 'success'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                            : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
-                    }`}
+                    className={`p-4 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs animate-in fade-in duration-200 ${actionMsg.type === 'success'
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                        : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                        }`}
                 >
                     <div className="flex items-center gap-2">
                         {actionMsg.type === 'success' ? (
@@ -388,12 +387,12 @@ function DetailPendaftarContent({ id }: { id: string }) {
             <div className="bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                            <FileText className="w-4 h-4 text-emerald-500" />
-                            <span>Pemeriksaan Berkas & Verifikasi AI OCR</span>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <FileText className="w-4 h-4 text-black" />
+                            <span>Pemeriksaan Berkas & Verifikasi</span>
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Periksa foto berkas asli (KK / SKL / Kartu Pelajar) dan bandingkan dengan ekstraksi NIK otomatis
+                            Periksa foto berkas asli dan bandingkan dengan ekstraksi NIK otomatis
                         </p>
                     </div>
 
@@ -404,11 +403,10 @@ function DetailPendaftarContent({ id }: { id: string }) {
                                 <button
                                     key={doc.id}
                                     onClick={() => setSelectedDocIndex(idx)}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                                        selectedDocIndex === idx
-                                            ? 'bg-emerald-600 text-white shadow-xs'
-                                            : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
-                                    }`}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${selectedDocIndex === idx
+                                        ? 'bg-emerald-600 text-white shadow-xs'
+                                        : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
+                                        }`}
                                 >
                                     {doc.jenisDokumen}
                                 </button>
@@ -459,9 +457,8 @@ function DetailPendaftarContent({ id }: { id: string }) {
                         <div className="space-y-4 flex flex-col justify-between">
                             <div className="space-y-3">
                                 <div className="flex items-center justify-between">
-                                    <div className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                                        <Sparkles className="w-4 h-4 text-emerald-500" />
-                                        <span>Hasil Ekstraksi Lengkap AI OCR</span>
+                                    <div className="text-xs font-bold text-slate-700 dark:text-slate-300 tracking-wider flex items-center gap-1.5">
+                                        <span>Hasil Ekstraksi OCR</span>
                                     </div>
                                     {nikMatch ? (
                                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700 px-2 py-0.5 rounded-full">
@@ -480,7 +477,7 @@ function DetailPendaftarContent({ id }: { id: string }) {
                                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80 text-xs shadow-2xs">
                                     <div className="grid grid-cols-2 p-2.5 bg-slate-50/70 dark:bg-slate-900/40">
                                         <div>
-                                            <span className="text-[10px] uppercase font-bold text-slate-400 block">NIK Terbaca AI:</span>
+                                            <span className="text-[10px] uppercase font-bold text-slate-400 block">NIK:</span>
                                             <span className="font-mono font-bold text-slate-900 dark:text-white">
                                                 {parsedOcr?.nik && parsedOcr.nik !== '-' ? parsedOcr.nik : (nikMatch ? data.nik : 'Tidak terdeteksi')}
                                             </span>
@@ -554,7 +551,7 @@ function DetailPendaftarContent({ id }: { id: string }) {
                                 {/* Raw OCR Text Container */}
                                 <div>
                                     <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                                        Teks Mentah Hasil Pemindaian OCR (OpenCV Enhanced):
+                                        Teks Mentah Hasil Pemindaian OCR:
                                     </label>
                                     <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-300 h-28 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text shadow-inner">
                                         {rawDocText || '(Tidak ada teks terdeteksi atau berkas belum dipindai)'}
@@ -584,7 +581,7 @@ function DetailPendaftarContent({ id }: { id: string }) {
                                         className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                                     >
                                         <CheckCircle2 className="w-4 h-4" />
-                                        <span>Terima (Valid)</span>
+                                        <span>Terima</span>
                                     </button>
 
                                     <button
@@ -593,7 +590,7 @@ function DetailPendaftarContent({ id }: { id: string }) {
                                         className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                                     >
                                         <XCircle className="w-4 h-4" />
-                                        <span>Tolak (Revisi)</span>
+                                        <span>Tolak</span>
                                     </button>
                                 </div>
                             </div>
@@ -610,21 +607,20 @@ function DetailPendaftarContent({ id }: { id: string }) {
             <div className="bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                            <Award className="w-4 h-4 text-emerald-500" />
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <Award className="w-4 h-4 text-black" />
                             <span>Ruang Ujian, Jadwal, Nilai & Status Kelulusan</span>
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Kelola ruang ujian offline (dikelola admin), masukkan nilai CBT, dan tetapkan kelulusan
+                            Kelola ruang ujian offline, masukkan nilai CBT, dan tetapkan kelulusan
                         </p>
                     </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-bold border ${
-                        data.statusKelulusan === 'LULUS'
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                            : data.statusKelulusan === 'TIDAK_LULUS'
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold border ${data.statusKelulusan === 'LULUS'
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                        : data.statusKelulusan === 'TIDAK_LULUS'
                             ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30'
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                    }`}>
+                        }`}>
                         {data.statusKelulusan || 'MENUNGGU PENILAIAN'}
                     </span>
                 </div>
@@ -741,7 +737,7 @@ function DetailPendaftarContent({ id }: { id: string }) {
                         ) : (
                             <>
                                 <Save className="w-4 h-4" />
-                                <span>Simpan Ruang, Jadwal & Kelulusan</span>
+                                <span>Simpan</span>
                             </>
                         )}
                     </button>
@@ -750,14 +746,14 @@ function DetailPendaftarContent({ id }: { id: string }) {
 
             {/* SECTION 3: BIODATA LENGKAP CALON SISWA */}
             <div className="bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider pb-3 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-100 dark:border-slate-800">
                     Biodata Lengkap Calon Siswa
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
                     {/* Data Diri & Fisik */}
                     <div className="space-y-2">
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400 block mb-2 uppercase tracking-wide">
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400 block mb-2">
                             Identitas Calon Siswa
                         </span>
                         <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
@@ -792,7 +788,7 @@ function DetailPendaftarContent({ id }: { id: string }) {
 
                     {/* Data Orang Tua */}
                     <div className="space-y-2">
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400 block mb-2 uppercase tracking-wide">
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400 block mb-2">
                             Data Orang Tua / Wali
                         </span>
                         <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
@@ -823,7 +819,7 @@ function DetailPendaftarContent({ id }: { id: string }) {
 
                     {/* Asal Sekolah & Minat */}
                     <div className="space-y-2">
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400 block mb-2 uppercase tracking-wide">
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400 block mb-2">
                             Akademik & Minat Bakat
                         </span>
                         <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">

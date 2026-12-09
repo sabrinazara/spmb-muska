@@ -226,10 +226,6 @@ export default function WebsiteManagerPage() {
             <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 text-white rounded-3xl p-6 sm:p-8 shadow-md relative overflow-hidden">
                 <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="max-w-2xl">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-amber-300 text-xs font-semibold uppercase tracking-wider mb-3">
-                            <Globe className="w-3.5 h-3.5" />
-                            <span>Content Management System (CMS)</span>
-                        </div>
                         <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white leading-tight">
                             Manajemen Landing Page & Website Publik
                         </h1>
@@ -253,11 +249,10 @@ export default function WebsiteManagerPage() {
             {/* ALERT */}
             {alertMsg && (
                 <div
-                    className={`p-4 rounded-2xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs ${
-                        alertMsg.type === 'success'
-                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
-                            : 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
-                    }`}
+                    className={`p-4 rounded-2xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs ${alertMsg.type === 'success'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                        : 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
+                        }`}
                 >
                     <div className="flex items-center gap-2.5">
                         {alertMsg.type === 'success' ? (
@@ -282,11 +277,10 @@ export default function WebsiteManagerPage() {
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id as TabKey)}
-                            className={`px-4 py-3 rounded-2xl text-xs font-bold transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-                                isActive
-                                    ? 'bg-emerald-600 text-white shadow-sm'
-                                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
-                            }`}
+                            className={`px-4 py-3 rounded-2xl text-xs font-bold transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${isActive
+                                ? 'bg-emerald-600 text-white shadow-sm'
+                                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
+                                }`}
                         >
                             <Icon className="w-4 h-4" />
                             <span>{tab.label}</span>
@@ -308,7 +302,7 @@ export default function WebsiteManagerPage() {
                         <div className="space-y-4">
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                                         Daftar Banner Slider Utama
                                     </h2>
                                     <p className="text-xs text-slate-500">Banner otomatis bergulir di bagian teratas website publik</p>
@@ -321,7 +315,7 @@ export default function WebsiteManagerPage() {
                                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
                                 >
                                     <Plus className="w-4 h-4" />
-                                    <span>Tambah Banner Slider</span>
+                                    <span>Tambah</span>
                                 </button>
                             </div>
 
@@ -330,14 +324,13 @@ export default function WebsiteManagerPage() {
                                     <div key={s.id} className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between">
                                         <div className="relative h-40 bg-slate-100 dark:bg-slate-900">
                                             <img src={getFullUrl(s.imageUrl)} alt={s.title} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.src = '/logo.png'; }} />
-                                            <div className="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-black/60 text-white backdrop-blur-xs">
-                                                Urutan #{s.urutan}
+                                            <div className="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-bold bg-black/60 text-white backdrop-blur-xs">
+                                                Urutan ke-{s.urutan}
                                             </div>
                                         </div>
                                         <div className="p-4 space-y-2 flex-1">
                                             <h3 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white line-clamp-1">{s.title}</h3>
                                             <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{s.subtitle || '-'}</p>
-                                            <div className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 truncate">Link: {s.linkUrl || '/'}</div>
                                         </div>
                                         <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2 bg-slate-50/50 dark:bg-slate-900/30">
                                             <button
@@ -374,10 +367,10 @@ export default function WebsiteManagerPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-xs">
                                 <div className="sm:col-span-2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
                                     <h3 className="font-bold text-xs text-slate-800 dark:text-slate-200">
-                                        Identitas Brand & Logo Sekolah (Favicon Browser, Navbar & Footer)
+                                        Identitas & Logo Sekolah
                                     </h3>
                                     <ImageUploader
-                                        label="Logo Resmi Sekolah / Yayasan"
+                                        label="Logo Resmi Sekolah"
                                         value={profil.logoUrl || '/logo.png'}
                                         onChange={(url) => {
                                             setProfil({ ...profil, logoUrl: url });
@@ -496,10 +489,10 @@ export default function WebsiteManagerPage() {
                                 <button
                                     type="submit"
                                     disabled={saving}
-                                    className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
+                                    className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
                                 >
                                     {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                                    <span>Simpan Perubahan Profil</span>
+                                    <span>Simpan</span>
                                 </button>
                             </div>
                         </form>
@@ -510,8 +503,8 @@ export default function WebsiteManagerPage() {
                         <div className="space-y-4">
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                                        Struktur Wakil Kepala Sekolah (WKS)
+                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                                        Struktur Wakil Kepala Sekolah
                                     </h2>
                                     <p className="text-xs text-slate-500">Ditampilkan dalam grid 4 kolom di halaman publik sekolah</p>
                                 </div>
@@ -564,7 +557,7 @@ export default function WebsiteManagerPage() {
                         <div className="space-y-4">
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                                         Manajemen Dewan Guru & Tenaga Pendidik
                                     </h2>
                                     <p className="text-xs text-slate-500">Daftar dewan guru produktif & adaptif yang ditampilkan pada landing page</p>
@@ -577,7 +570,7 @@ export default function WebsiteManagerPage() {
                                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
                                 >
                                     <Plus className="w-4 h-4" />
-                                    <span>Tambah Guru Baru</span>
+                                    <span>Tambah</span>
                                 </button>
                             </div>
 
@@ -624,7 +617,7 @@ export default function WebsiteManagerPage() {
                         <div className="space-y-4">
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                                         Manajemen Berita & Kegiatan Sekolah
                                     </h2>
                                     <p className="text-xs text-slate-500">Artikel publikasi seputar prestasi, jurusan, dan informasi pendaftaran</p>
@@ -637,7 +630,7 @@ export default function WebsiteManagerPage() {
                                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
                                 >
                                     <Plus className="w-4 h-4" />
-                                    <span>Tulis Berita Baru</span>
+                                    <span>Tambah</span>
                                 </button>
                             </div>
 
@@ -694,7 +687,7 @@ export default function WebsiteManagerPage() {
                         <div className="space-y-4">
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                                         Agenda & Jadwal Kegiatan Sekolah
                                     </h2>
                                     <p className="text-xs text-slate-500">Kelola jadwal sosialisasi, ujian, acara kesiswaan, dan agenda resmi SMK MUSKA</p>
@@ -716,7 +709,7 @@ export default function WebsiteManagerPage() {
                                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
                                 >
                                     <Plus className="w-4 h-4" />
-                                    <span>Tambah Agenda</span>
+                                    <span>Tambah</span>
                                 </button>
                             </div>
 
@@ -789,7 +782,7 @@ export default function WebsiteManagerPage() {
                         <div className="space-y-4">
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                                         Prestasi Siswa & Siswi Sekolah
                                     </h2>
                                     <p className="text-xs text-slate-500">Capaian siswa SMK Muhammadiyah Sekampung di tingkat daerah hingga nasional</p>
@@ -812,7 +805,7 @@ export default function WebsiteManagerPage() {
                                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
                                 >
                                     <Plus className="w-4 h-4" />
-                                    <span>Tambah Prestasi</span>
+                                    <span>Tambah</span>
                                 </button>
                             </div>
 
@@ -893,7 +886,7 @@ export default function WebsiteManagerPage() {
                         <div className="space-y-4">
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                                         Galeri Foto & Album Dokumentasi Sekolah
                                     </h2>
                                     <p className="text-xs text-slate-500">Kelola album foto kegiatan, fasilitas kampus, dan ragam dokumentasi interaktif</p>
@@ -915,7 +908,7 @@ export default function WebsiteManagerPage() {
                                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
                                 >
                                     <Plus className="w-4 h-4" />
-                                    <span>Tambah Album Galeri</span>
+                                    <span>Tambah</span>
                                 </button>
                             </div>
 
@@ -1005,8 +998,8 @@ export default function WebsiteManagerPage() {
                             <div className="space-y-4">
                                 <div className="flex justify-between items-center">
                                     <div>
-                                        <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                                            Mitra Dunia Usaha & Dunia Industri (DUDI)
+                                        <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                                            Mitra Dunia Usaha & Dunia Industri
                                         </h2>
                                         <p className="text-xs text-slate-500">Logo perusahaan mitra yang ditampilkan di carousel horizontal</p>
                                     </div>
@@ -1018,7 +1011,7 @@ export default function WebsiteManagerPage() {
                                         className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
                                     >
                                         <Plus className="w-4 h-4" />
-                                        <span>Tambah Mitra DUDI</span>
+                                        <span>Tambah</span>
                                     </button>
                                 </div>
 
@@ -1053,7 +1046,7 @@ export default function WebsiteManagerPage() {
                             <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
                                 <div className="flex justify-between items-center">
                                     <div>
-                                        <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                                        <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                                             Kompetensi Keahlian (Program Jurusan)
                                         </h2>
                                         <p className="text-xs text-slate-500">8 program keahlian yang ditampilkan dalam kartu interaktif di landing page</p>
@@ -1066,7 +1059,7 @@ export default function WebsiteManagerPage() {
                                         className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
                                     >
                                         <Plus className="w-4 h-4" />
-                                        <span>Tambah Program</span>
+                                        <span>Tambah</span>
                                     </button>
                                 </div>
 
@@ -1132,7 +1125,7 @@ export default function WebsiteManagerPage() {
                 <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
                     <div onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-slate-800">
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                                 {formData.id ? 'Edit Data' : 'Tambah Data Baru'} ({modalType})
                             </h3>
                             <button onClick={() => setModalType(null)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -1348,7 +1341,7 @@ export default function WebsiteManagerPage() {
                             {modalType === 'agenda' && (
                                 <>
                                     <div>
-                                        <label className="block font-bold mb-1">Judul Agenda / Kegiatan *</label>
+                                        <label className="block font-bold mb-1">Judul Agenda*</label>
                                         <input
                                             type="text"
                                             required
@@ -1447,7 +1440,7 @@ export default function WebsiteManagerPage() {
                             {modalType === 'prestasi' && (
                                 <>
                                     <div>
-                                        <label className="block font-bold mb-1">Judul Kejuaraan / Prestasi *</label>
+                                        <label className="block font-bold mb-1">Judul Kejuaraan*</label>
                                         <input
                                             type="text"
                                             required
@@ -1496,7 +1489,7 @@ export default function WebsiteManagerPage() {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block font-bold mb-1">Nama Event / Penyelenggara Lomba</label>
+                                        <label className="block font-bold mb-1">Nama Event</label>
                                         <input
                                             type="text"
                                             placeholder="Cth: OlympicAD 2026 di Universitas Muhammadiyah"
@@ -1506,7 +1499,7 @@ export default function WebsiteManagerPage() {
                                         />
                                     </div>
                                     <ImageUploader
-                                        label="Foto Dokumentasi Prestasi / Penyerahan Piala *"
+                                        label="Foto Dokumentasi"
                                         value={formData.fotoUrl || ''}
                                         onChange={(url) => setFormData({ ...formData, fotoUrl: url })}
                                         aspectRatio="square"
@@ -1535,7 +1528,7 @@ export default function WebsiteManagerPage() {
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block font-bold mb-1">Keterangan / Cerita Prestasi</label>
+                                        <label className="block font-bold mb-1">Deskripsi</label>
                                         <textarea
                                             rows={2}
                                             value={formData.deskripsi || ''}
@@ -1614,7 +1607,7 @@ export default function WebsiteManagerPage() {
                                         <label className="block font-bold mb-1">Nomor Urutan</label>
                                         <input
                                             type="number"
-                                                min={1}
+                                            min={1}
                                             value={formData.urutan || 1}
                                             onChange={(e) => setFormData({ ...formData, urutan: Number(e.target.value) })}
                                             className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
@@ -1624,12 +1617,9 @@ export default function WebsiteManagerPage() {
                             )}
 
                             <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                                <button type="button" onClick={() => setModalType(null)} className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 text-xs cursor-pointer">
-                                    Batal
-                                </button>
-                                <button type="submit" disabled={saving} className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                                <button type="submit" disabled={saving} className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
                                     {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                                    <span>Simpan Data</span>
+                                    <span>Simpan</span>
                                 </button>
                             </div>
                         </form>

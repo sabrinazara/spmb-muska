@@ -119,9 +119,6 @@ export default function GuruDashboardPage() {
             {/* Welcome Banner */}
             <div className="rounded-3xl bg-emerald-700 dark:bg-emerald-900/90 border border-emerald-600/40 dark:border-emerald-700/60 p-6 sm:p-8 text-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div className="space-y-2 max-w-2xl">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-900/70 border border-emerald-400/30 text-amber-300">
-                        Portal Penguji CBT • SPMB SMK Muhammadiyah Sekampung
-                    </span>
                     <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
                         Selamat Datang, {profile?.nama || 'Tim Penguji CBT'}!
                     </h2>
@@ -131,13 +128,6 @@ export default function GuruDashboardPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 shrink-0">
-                    <Link
-                        href="/guru/penilaian-cbt"
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm shadow-sm transition"
-                    >
-                        <ClipboardCheck className="w-4 h-4" />
-                        <span>Mulai Penilaian CBT</span>
-                    </Link>
                     <button
                         type="button"
                         onClick={loadDashboard}
@@ -279,7 +269,7 @@ export default function GuruDashboardPage() {
                         href="/guru/penilaian-cbt"
                         className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
                     >
-                        <span>Buka Semua di Penilaian CBT</span>
+                        <span>Buka Semua</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                 </div>

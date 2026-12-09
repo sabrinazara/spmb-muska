@@ -12,7 +12,7 @@ interface GisMapViewerProps {
 }
 
 // Pusat Acuan: SMK Muhammadiyah Sekampung, Lampung Timur
-const SEKOLAH_COORDS: [number, number] = [-5.1973, 105.4414];
+const SEKOLAH_COORDS: [number, number] = [-5.1515, 105.4578];
 const SEKOLAH_NAMA = 'SMK Muhammadiyah Sekampung';
 
 // Hitung jarak haversine sederhana (dalam km)
@@ -223,8 +223,8 @@ export default function GisMapViewer({
                         <MapPin className="w-4 h-4" />
                     </div>
                     <div>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                            Peta Titik Koordinat Rumah Siswa (Visualisasi Zonasi GIS)
+                        <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                            Peta Titik Koordinat Rumah Siswa
                         </h4>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
                             Informasi geografis tempat tinggal pendaftar terhadap sekolah
@@ -268,11 +268,10 @@ export default function GisMapViewer({
                 <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-sm bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-md text-xs space-y-1.5 pointer-events-auto z-1000">
                     <div className="flex items-center justify-between">
                         <span className="font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block animate-ping" />
                             <span>Koordinat GPS Siswa</span>
                         </span>
                         <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                            {hasCoords ? 'Valid Pin' : 'Default Pusat'}
+                            {hasCoords ? 'Edited' : 'Default'}
                         </span>
                     </div>
                     <div className="font-mono text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded">

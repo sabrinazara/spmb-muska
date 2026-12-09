@@ -188,17 +188,13 @@ export default function AdminLoginPage() {
                 <div className="bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl transition-colors duration-200">
                     <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-6">
                         <div>
-                            <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                            <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                                 <span>Autentikasi Panitia</span>
                             </h2>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                                 Masuk menggunakan akun staf panitia SPMB
                             </p>
                         </div>
-                        <span className="text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                            SECURE ACCESS
-                        </span>
                     </div>
 
                     {errorMsg && (
@@ -210,7 +206,7 @@ export default function AdminLoginPage() {
 
                     <form onSubmit={handleLogin} className="space-y-4">
                         <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                                 Email Panitia
                             </label>
                             <input
@@ -224,7 +220,7 @@ export default function AdminLoginPage() {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                                 Kata Sandi
                             </label>
                             <input
@@ -240,7 +236,7 @@ export default function AdminLoginPage() {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full mt-3 py-3.5 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-emerald-700/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                            className="w-full mt-3 py-3.5 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-xs tracking-wider rounded-xl shadow-lg shadow-emerald-700/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                         >
                             {loading ? (
                                 <>
@@ -249,7 +245,7 @@ export default function AdminLoginPage() {
                                 </>
                             ) : (
                                 <>
-                                    <span>Masuk ke Panel CMS</span>
+                                    <span>Masuk</span>
                                     <ArrowRight className="w-4 h-4" />
                                 </>
                             )}

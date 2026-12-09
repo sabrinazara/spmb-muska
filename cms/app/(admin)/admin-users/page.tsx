@@ -80,7 +80,7 @@ export default function AdminUsersPage() {
             try {
                 const parsed = JSON.parse(storedUser);
                 setCurrentUserId(parsed.userId || parsed.id || '');
-            } catch {}
+            } catch { }
         }
         fetchAdmins();
     }, []);
@@ -249,11 +249,10 @@ export default function AdminUsersPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
                 <div>
                     <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <UserCog className="w-5 h-5 text-emerald-500" />
                         <span>Manajemen Administrator & Panitia</span>
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Kelola akun hak akses panitia seleksi PPDB (Read, Update, Delete, Create).
+                        Kelola akun hak akses panitia seleksi PPDB
                     </p>
                 </div>
 
@@ -271,7 +270,7 @@ export default function AdminUsersPage() {
                         className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
                     >
                         <UserPlus className="w-4 h-4" />
-                        <span>Tambah Staf / Guru</span>
+                        <span>Tambah Akun</span>
                     </button>
                 </div>
             </div>
@@ -279,11 +278,10 @@ export default function AdminUsersPage() {
             {/* Notification Alert */}
             {actionMsg && (
                 <div
-                    className={`p-4 rounded-xl text-xs font-semibold flex items-center justify-between gap-3 animate-in fade-in duration-200 ${
-                        actionMsg.type === 'success'
+                    className={`p-4 rounded-xl text-xs font-semibold flex items-center justify-between gap-3 animate-in fade-in duration-200 ${actionMsg.type === 'success'
                             ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
                             : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
-                    }`}
+                        }`}
                 >
                     <div className="flex items-center gap-2">
                         {actionMsg.type === 'success' ? (
@@ -306,7 +304,7 @@ export default function AdminUsersPage() {
             <div className="bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-2xl shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm">
-                        <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
+                        <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
                             <tr>
                                 <th className="py-3 px-4">Nama Lengkap</th>
                                 <th className="py-3 px-4">Email</th>
@@ -330,11 +328,10 @@ export default function AdminUsersPage() {
                                         </td>
                                         <td className="py-3.5 px-4">
                                             <span
-                                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                                                    item.role === 'GURU'
+                                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${item.role === 'GURU'
                                                         ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30'
                                                         : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                                                }`}
+                                                    }`}
                                             >
                                                 <Shield className="w-3 h-3" />
                                                 <span>{item.role === 'GURU' ? 'GURU PENILAI CBT' : item.role}</span>
@@ -399,14 +396,8 @@ export default function AdminUsersPage() {
                         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                 <UserPlus className="w-4 h-4 text-emerald-500" />
-                                <span>Tambah Akun Admin / Guru CBT</span>
+                                <span>Tambah Akun</span>
                             </h3>
-                            <button
-                                onClick={() => setIsAddModalOpen(false)}
-                                className="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
-                            >
-                                <X className="w-4 h-4" />
-                            </button>
                         </div>
 
                         <form onSubmit={handleCreateAdmin} className="space-y-4">

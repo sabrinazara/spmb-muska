@@ -631,7 +631,7 @@ export default function HomePage() {
 
           {/* Right: Message Content (7 Cols) */}
           <motion.div variants={fadeInRight} className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
               <Quote className="w-3.5 h-3.5 fill-current" />
               <span>Sambutan Kepala Sekolah</span>
             </div>
@@ -655,7 +655,7 @@ export default function HomePage() {
                 <Award className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
+                <div className="text-9px] font-bold text-slate-500 dark:text-slate-400">
                   Moto
                 </div>
                 <div className="font-dancing text-xl sm:text-2xl font-bold text-emerald-800 dark:text-emerald-300 tracking-wide leading-tight mt-0.5">

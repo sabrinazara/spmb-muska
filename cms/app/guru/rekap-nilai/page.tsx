@@ -278,7 +278,7 @@ export default function GuruRekapNilaiPage() {
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
                     >
                         <Printer className="w-4 h-4" />
-                        <span>Cetak Laporan Nilai</span>
+                        <span>Cetak Laporan</span>
                     </button>
                 </div>
             </div>
@@ -421,9 +421,6 @@ export default function GuruRekapNilaiPage() {
                                                 <div className="font-bold text-slate-900 dark:text-white print:text-slate-950">
                                                     {row.namaLengkap}
                                                 </div>
-                                                <div className="text-[10px] text-slate-400">
-                                                    {row.sekolahAsal}
-                                                </div>
                                             </td>
                                             <td className="py-3 px-3 font-medium">{row.jurusan}</td>
                                             <td className="py-3 px-3 text-center font-mono font-semibold">
@@ -467,11 +464,6 @@ export default function GuruRekapNilaiPage() {
                                                         {KELULUSAN_LABEL[row.effectiveStatusKelulusan]}
                                                     </span>
                                                 </div>
-                                                {cbt?.jurusanDiterima && (
-                                                    <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                                                        {cbt.jurusanDiterima}
-                                                    </div>
-                                                )}
                                             </td>
                                             <td className="py-3 px-3 text-[11px] text-slate-500 dark:text-slate-400">
                                                 {cbt?.dinilaiOleh?.nama || '-'}

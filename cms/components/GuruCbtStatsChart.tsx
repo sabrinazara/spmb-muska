@@ -332,7 +332,7 @@ export default function GuruCbtStatsChart({
                 <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         <BarChart3 className="w-4 h-4 text-emerald-500" />
-                        <span>Grafik Nilai Rata-rata CBT vs Batas KKM</span>
+                        <span>Grafik Nilai Rata-rata CBT</span>
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         Perbandingan capaian skor siswa selesai dinilai terhadap ambang kelulusan KKM ({activeKkm}).
@@ -341,7 +341,7 @@ export default function GuruCbtStatsChart({
 
                 <div className="flex flex-wrap items-center gap-2">
                     {/* Input KKM Referensi */}
-                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-[11px] font-bold text-amber-800 dark:text-amber-300">
                         <span>KKM:</span>
                         <input
                             type="number"
@@ -372,11 +372,10 @@ export default function GuruCbtStatsChart({
                                 key={mode}
                                 type="button"
                                 onClick={() => setViewMode(mode)}
-                                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                                    viewMode === mode
+                                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${viewMode === mode
                                         ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
                                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
-                                }`}
+                                    }`}
                             >
                                 {label}
                             </button>
@@ -416,33 +415,6 @@ export default function GuruCbtStatsChart({
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                         <span className="w-3 h-3 rounded bg-rose-500 inline-block" />
                         <span>&lt; KKM ({summary.belowKkm} siswa)</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                        <span className="w-5 border-t-2 border-dashed border-amber-500 inline-block" />
-                        <span>Garis KKM ({activeKkm})</span>
-                    </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums text-[11px]">
-                    <span className="text-slate-500 dark:text-slate-400">
-                        Rata-rata:{' '}
-                        <strong
-                            className={
-                                summary.averageOverall >= activeKkm
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : 'text-rose-600 dark:text-rose-400'
-                            }
-                        >
-                            {summary.averageOverall}
-                        </strong>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Lulus: {summary.lulus1 + summary.lulus2}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-bold">
-                        <XCircle className="w-3.5 h-3.5" />
-                        <span>Tidak Lulus: {summary.tidakLulus}</span>
                     </span>
                 </div>
             </div>

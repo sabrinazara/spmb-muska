@@ -259,11 +259,10 @@ export default function KipManagementView() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-                        <CreditCard className="w-5 h-5 text-emerald-600" />
                         <span>Verifikasi Penerima Kartu Indonesia Pintar (KIP)</span>
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Bandingkan foto kartu KIP yang diunggah siswa dengan hasil pembacaan AI OCR, lalu Approve atau Reject.
+                        Bandingkan foto kartu KIP yang diunggah siswa dengan hasil pembacaan OCR.
                     </p>
                 </div>
 
@@ -273,34 +272,34 @@ export default function KipManagementView() {
                     className="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer self-start sm:self-auto"
                 >
                     <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
-                    <span>Segarkan Data</span>
+                    <span>Refresh</span>
                 </button>
             </div>
 
             {/* Summary Stats */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <div className="p-4 rounded-2xl bg-slate-900 text-white shadow-xs">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Pengajuan KIP</div>
+                    <div className="text-[11px] font-bold uppercase text-slate-400">Total Pengajuan KIP</div>
                     <div className="text-2xl font-extrabold mt-1">{stats.total}</div>
                 </div>
                 <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                    <div className="text-[11px] font-bold uppercase text-amber-700 dark:text-amber-400 flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5" />
-                        <span>Menunggu (PENDING)</span>
+                        <span>Menunggu</span>
                     </div>
                     <div className="text-2xl font-extrabold text-amber-700 dark:text-amber-300 mt-1">{stats.pending}</div>
                 </div>
                 <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                    <div className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Disetujui (VERIFIED)</span>
+                        <span>Disetujui</span>
                     </div>
                     <div className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-1">{stats.verified}</div>
                 </div>
                 <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400 flex items-center gap-1">
+                    <div className="text-[11px] font-bold uppercase text-rose-700 dark:text-rose-400 flex items-center gap-1">
                         <XCircle className="w-3.5 h-3.5" />
-                        <span>Ditolak (REJECTED)</span>
+                        <span>Ditolak</span>
                     </div>
                     <div className="text-2xl font-extrabold text-rose-700 dark:text-rose-300 mt-1">{stats.rejected}</div>
                 </div>
@@ -344,15 +343,15 @@ export default function KipManagementView() {
             <div className="bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
-                        <thead className="bg-slate-100/80 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 uppercase tracking-wider font-bold text-[11px]">
+                        <thead className="bg-slate-100/80 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[11px]">
                             <tr>
                                 <th className="p-3.5 w-12 text-center border-r border-slate-200/70 dark:border-slate-800/70">No</th>
                                 <th className="p-3.5 border-r border-slate-200/70 dark:border-slate-800/70">Foto Kartu</th>
-                                <th className="p-3.5 border-r border-slate-200/70 dark:border-slate-800/70">Pendaftar / Akun</th>
+                                <th className="p-3.5 border-r border-slate-200/70 dark:border-slate-800/70">Pendaftar</th>
                                 <th className="p-3.5 border-r border-slate-200/70 dark:border-slate-800/70">Nomor & Nama KIP</th>
-                                <th className="p-3.5 border-r border-slate-200/70 dark:border-slate-800/70">Hasil AI OCR</th>
+                                <th className="p-3.5 border-r border-slate-200/70 dark:border-slate-800/70">Hasil OCR</th>
                                 <th className="p-3.5 border-r border-slate-200/70 dark:border-slate-800/70">Status & Catatan</th>
-                                <th className="p-3.5 text-right">Aksi Verifikasi</th>
+                                <th className="p-3.5 text-center border-r border-slate-200/70 dark:border-slate-800/70">Aksi</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
@@ -436,18 +435,11 @@ export default function KipManagementView() {
                                             </td>
 
                                             {/* Preview Hasil OCR */}
+                                            {/* Preview Hasil OCR */}
                                             <td className="p-3.5 border-r border-slate-100 dark:border-slate-800/60 max-w-[220px]">
-                                                <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-mono text-[10px] text-slate-600 dark:text-slate-300 line-clamp-3">
+                                                <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-mono text-[10px] text-slate-600 dark:text-slate-300 max-h-[60px] overflow-y-auto whitespace-pre-wrap break-words">
                                                     {item.ocrRawText ? item.ocrRawText : '(Tidak ada teks mentah OCR)'}
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleOpenInspect(item)}
-                                                    className="mt-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                                                >
-                                                    <Sparkles className="w-3 h-3" />
-                                                    <span>Bandingkan Foto vs OCR</span>
-                                                </button>
                                             </td>
 
                                             {/* Status & Catatan */}
@@ -500,7 +492,7 @@ export default function KipManagementView() {
                                                         ) : (
                                                             <CheckCircle2 className="w-3.5 h-3.5" />
                                                         )}
-                                                        <span>Approve</span>
+                                                        <span>Setuju</span>
                                                     </button>
 
                                                     <button
@@ -511,7 +503,7 @@ export default function KipManagementView() {
                                                         title="Tolak KIP (Reject)"
                                                     >
                                                         <XCircle className="w-3.5 h-3.5" />
-                                                        <span>Reject</span>
+                                                        <span>Tolak</span>
                                                     </button>
 
                                                     <button
@@ -570,8 +562,7 @@ export default function KipManagementView() {
                         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                             <div>
                                 <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                    <CreditCard className="w-5 h-5 text-emerald-600" />
-                                    <span>Perbandingan Foto Kartu KIP vs Hasil AI OCR</span>
+                                    <span>Detail Foto Kartu KIP dan Hasil AI OCR</span>
                                 </h3>
                                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                     Pengaju: {inspectItem.user?.pendaftaran?.namaLengkap || inspectItem.user?.nama || inspectItem.user?.email}
@@ -588,7 +579,7 @@ export default function KipManagementView() {
                         <div className="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-5">
                             {/* Kolom Kiri: Preview Foto Kartu */}
                             <div className="space-y-2">
-                                <div className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                                <div className="text-xs font-bold text-slate-600 dark:text-slate-400">
                                     Foto Fisik Kartu KIP
                                 </div>
                                 <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-2 flex items-center justify-center min-h-[240px]">
@@ -604,33 +595,32 @@ export default function KipManagementView() {
                                     rel="noreferrer"
                                     className="text-xs font-semibold text-emerald-600 hover:underline inline-block"
                                 >
-                                    Buka foto resolusi penuh di tab baru &rarr;
+                                    Detail Gambar &rarr;
                                 </a>
                             </div>
 
                             {/* Kolom Kanan: Hasil OCR & Verifikasi Admin */}
                             <div className="space-y-4">
-                                <div className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
-                                    <FileText className="w-4 h-4 text-emerald-600" />
+                                <div className="text-xs font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
                                     <span>Data Terinput & Hasil Teks OCR</span>
                                 </div>
 
                                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
                                     <div>
-                                        <span className="text-slate-400 block text-[10px] uppercase font-bold">Nomor KIP</span>
+                                        <span className="text-slate-600 block text-[10px] font-bold">Nomor KIP</span>
                                         <span className="font-mono font-extrabold text-sm text-slate-900 dark:text-white">
                                             {inspectItem.nomorKip}
                                         </span>
                                     </div>
                                     <div>
-                                        <span className="text-slate-400 block text-[10px] uppercase font-bold">Nama Pemegang di Kartu</span>
-                                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                                        <span className="text-slate-600 block text-[10px] font-bold">Nama Pemegang di Kartu</span>
+                                        <span className="font-bold text-slate-900 dark:text-slate-200">
                                             {inspectItem.namaDiKartu}
                                         </span>
                                     </div>
                                     <div>
-                                        <span className="text-slate-400 block text-[10px] uppercase font-bold mb-1">
-                                            Teks Mentah Hasil Scan AI OCR
+                                        <span className="text-slate-600 block text-[10px] font-bold mb-1">
+                                            Teks Mentah
                                         </span>
                                         <pre className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-36 overflow-y-auto">
                                             {inspectItem.ocrRawText || 'Tidak ada teks mentah OCR tersimpan.'}
@@ -640,7 +630,7 @@ export default function KipManagementView() {
 
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                        Catatan Verifikasi Admin (Opsional)
+                                        Catatan
                                     </label>
                                     <textarea
                                         rows={2}
@@ -656,19 +646,12 @@ export default function KipManagementView() {
                         <div className="px-5 py-4 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2.5">
                             <button
                                 type="button"
-                                onClick={() => setInspectItem(null)}
-                                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                            >
-                                Tutup
-                            </button>
-                            <button
-                                type="button"
                                 disabled={updatingId === inspectItem.id}
                                 onClick={() => void handleVerifyStatus(inspectItem, 'REJECTED', inspectNote)}
                                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
                             >
                                 <XCircle className="w-4 h-4" />
-                                <span>Reject (Tolak)</span>
+                                <span>Tolak</span>
                             </button>
                             <button
                                 type="button"
@@ -681,7 +664,7 @@ export default function KipManagementView() {
                                 ) : (
                                     <CheckCircle2 className="w-4 h-4" />
                                 )}
-                                <span>Approve (Verifikasi KIP)</span>
+                                <span>Setuju</span>
                             </button>
                         </div>
                     </div>

@@ -264,7 +264,7 @@ export default function ImageUploader({
                     title="Sesuaikan posisi / crop ulang gambar"
                   >
                     <CropIcon className="w-3 h-3" />
-                    <span>Crop / Sesuaikan</span>
+                    <span>Sesuaikan</span>
                   </button>
 
                   {/* Tombol Ganti File Baru */}
@@ -275,7 +275,7 @@ export default function ImageUploader({
                     className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1 transition cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3 h-3 ${uploading ? 'animate-spin' : ''}`} />
-                    <span>Ganti File</span>
+                    <span>Ubah</span>
                   </button>
 
                   {/* Tombol Hapus */}

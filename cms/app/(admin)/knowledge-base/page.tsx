@@ -163,8 +163,7 @@ export default function KnowledgeBaseManagementPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
                 <div>
                     <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-                        <BookOpen className="w-5 h-5 text-emerald-500" />
-                        <span>Manajemen AI Knowledge Base (RAG)</span>
+                        <span>Manajemen AI Retrival Augmented Generation</span>
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         Unggah brosur, kurikulum, dan tata tertib untuk melatih model Chatbot RAG SPMB
@@ -205,8 +204,7 @@ export default function KnowledgeBaseManagementPage() {
             {/* Form Upload PDF */}
             <div className="p-6 rounded-2xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 shadow-xs space-y-4">
                 <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                        <UploadCloud className="w-4 h-4 text-emerald-500" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         <span>Unggah Dokumen PDF untuk Pelatihan Chatbot RAG</span>
                     </h3>
                 </div>
@@ -215,7 +213,7 @@ export default function KnowledgeBaseManagementPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                                Judul Dokumen *
+                                Judul Dokumen <span className="text-red-500">*</span>
                             </label>
                             <input
                                 type="text"
@@ -229,7 +227,7 @@ export default function KnowledgeBaseManagementPage() {
 
                         <div>
                             <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                                Kategori Dokumen *
+                                Kategori Dokumen <span className="text-red-500">*</span>
                             </label>
                             <select
                                 value={kategori}
@@ -247,7 +245,7 @@ export default function KnowledgeBaseManagementPage() {
 
                     <div>
                         <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                            Pilih Berkas PDF *
+                            Pilih Berkas PDF <span className="text-red-500">*</span>
                         </label>
                         <input
                             type="file"
@@ -260,7 +258,7 @@ export default function KnowledgeBaseManagementPage() {
 
                     <div>
                         <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                            Deskripsi Singkat (Opsional)
+                            Deskripsi
                         </label>
                         <input
                             type="text"
@@ -296,8 +294,8 @@ export default function KnowledgeBaseManagementPage() {
             {/* List of Active Knowledge Base Documents */}
             <div className="p-6 rounded-2xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 shadow-xs space-y-4">
                 <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                        Dokumen Knowledge Base Aktif ({items.length})
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Dokumen Knowledge Base Aktif
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                         Dokumen yang menjadi basis rujukan AI RAG saat menjawab pertanyaan calon siswa
@@ -306,7 +304,7 @@ export default function KnowledgeBaseManagementPage() {
 
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm">
-                        <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[11px] font-bold">
+                        <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
                             <tr>
                                 <th className="p-3.5">Judul Dokumen</th>
                                 <th className="p-3.5">Kategori</th>

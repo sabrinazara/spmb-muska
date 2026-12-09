@@ -152,7 +152,7 @@ export default function SettingsPage() {
         const target = new Date(tanggalPengumuman).getTime();
         const now = new Date().getTime();
         const diff = target - now;
-        if (diff <= 0) return 'Jadwal telah tercapai (Pengumuman siap dilihat siswa)';
+        if (diff <= 0) return 'Jadwal Telah di Tetapkan';
         const days = Math.floor(diff / (1000 * 60 * 60 * 24));
         const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
         const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
@@ -184,29 +184,12 @@ export default function SettingsPage() {
             <div className="relative rounded-3xl bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white p-6 sm:p-8 shadow-md overflow-hidden">
                 <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="max-w-2xl">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-amber-300 text-xs font-semibold uppercase tracking-wider mb-3">
-                            <span>Sistem Kontrol SPMB</span>
-                        </div>
                         <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white leading-tight">
                             Pengaturan SPMB & Jadwal Kelulusan
                         </h1>
                         <p className="text-xs sm:text-sm text-emerald-100/90 mt-1.5 leading-relaxed">
                             Kelola tahun ajaran aktif, buka/tutup pendaftaran siswa, dan jadwal pengumuman kelulusan. Semua perubahan otomatis terhubung ke seluruh portal calon siswa.
                         </p>
-                    </div>
-
-                    <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2.5 shrink-0">
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider shadow-xs ${bukaPendaftaran
-                            ? 'bg-emerald-400 text-slate-950 ring-2 ring-emerald-300/50'
-                            : 'bg-rose-500 text-white ring-2 ring-rose-300/50'
-                            }`}>
-                            <Power className="w-3.5 h-3.5" />
-                            <span>{bukaPendaftaran ? 'Pendaftaran Dibuka' : 'Pendaftaran Ditutup'}</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white/15 text-amber-200 border border-white/20">
-                            <Archive className="w-3.5 h-3.5 text-amber-300" />
-                            <span>TA Aktif: <strong>{tahunAjaran}</strong></span>
-                        </span>
                     </div>
                 </div>
             </div>
@@ -265,7 +248,7 @@ export default function SettingsPage() {
                             <div className="space-y-1">
                                 <div className="flex items-center gap-2">
                                     {/* <Power className={`w-4 h-4 ${bukaPendaftaran ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`} /> */}
-                                    <span className="text-xs font-bold text-slate-800 dark:text-white uppercase tracking-wider">
+                                    <span className="text-xs font-bold text-slate-800 dark:text-white">
                                         Status Akses Pendaftaran
                                     </span>
                                     <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${bukaPendaftaran
@@ -296,18 +279,12 @@ export default function SettingsPage() {
                         {/* INPUT MANUAL TAHUN AJARAN */}
                         <div className="space-y-3">
                             <div>
-                                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 flex items-center justify-between">
                                     <span className="flex items-center gap-1.5">
                                         <Calendar className="w-4 h-4 text-emerald-500" />
-                                        <span>Tahun Ajaran Aktif (Bisa Diisi Manual Sendiri)</span>
-                                    </span>
-                                    <span className="text-[10px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 lowercase">
-                                        otomatis sync ke user
+                                        <span>Tahun Ajaran Aktif</span>
                                     </span>
                                 </label>
-                                <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
-                                    Ketikkan tahun ajaran secara bebas saat berganti periode baru (contoh: <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-emerald-600">2026/2027</code>, <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-emerald-600">2027/2028</code>).
-                                </p>
                             </div>
 
                             <div className="relative">
@@ -329,9 +306,6 @@ export default function SettingsPage() {
 
                             {/* SHORTCUT PILLS TAHUN AJARAN */}
                             <div className="space-y-1.5 pt-1">
-                                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                    Pilih cepat / rekomendasi tahun:
-                                </span>
                                 <div className="flex flex-wrap gap-2">
                                     {TAHUN_SUGGESTIONS.map((sug) => {
                                         const isSelected = tahunAjaran.trim() === sug;
@@ -372,14 +346,14 @@ export default function SettingsPage() {
                         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
                             <div className="space-y-0.5">
                                 <div className="flex items-center gap-2">
-                                    <div className="text-xs font-bold text-slate-800 dark:text-white uppercase tracking-wider">
+                                    <div className="text-xs font-bold text-slate-800 dark:text-white">
                                         Rilis Pengumuman Kelulusan Langsung
                                     </div>
                                     <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${pengumumanDibuka
                                         ? 'bg-emerald-500 text-white'
                                         : 'bg-amber-500 text-white'
                                         }`}>
-                                        {pengumumanDibuka ? 'DIBUKA SEKARANG' : 'MENUNGGU JADWAL'}
+                                        {pengumumanDibuka ? 'DIBUKA' : 'MENUNGGU JADWAL'}
                                     </span>
                                 </div>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -400,9 +374,9 @@ export default function SettingsPage() {
 
                         {/* TANGGAL DAN JAM RILIS */}
                         <div className="space-y-2">
-                            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                                 <Clock className="w-4 h-4 text-emerald-500" />
-                                <span>Waktu & Tanggal Rilis Pengumuman (Termasuk Jam & Menit WIB)</span>
+                                <span>Waktu & Tanggal Rilis Pengumuman</span>
                             </label>
                             <input
                                 type="datetime-local"
@@ -420,38 +394,38 @@ export default function SettingsPage() {
                                     {getCountdownPreview()}
                                 </span>
                             </div>
+
+                            {/* ACTION SAVE BUTTON BAR */}
+                            <div className="flex items-center gap-3 pt-1">
+                                <button
+                                    type="submit"
+                                    disabled={saving}
+                                    className="flex-1 sm:flex-none px-7 py-3 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                                >
+                                    {saving ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                            <span>Menyimpan Pengaturan...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Save className="w-4 h-4" />
+                                            <span>Simpan</span>
+                                        </>
+                                    )}
+                                </button>
+
+                                {isDirty && (
+                                    <button
+                                        type="button"
+                                        onClick={handleReset}
+                                        className="px-5 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition cursor-pointer"
+                                    >
+                                        Reset
+                                    </button>
+                                )}
+                            </div>
                         </div>
-                    </div>
-
-                    {/* ACTION SAVE BUTTON BAR */}
-                    <div className="flex items-center gap-3 pt-2">
-                        <button
-                            type="submit"
-                            disabled={saving}
-                            className="flex-1 sm:flex-none px-7 py-3 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
-                        >
-                            {saving ? (
-                                <>
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                    <span>Menyimpan Pengaturan...</span>
-                                </>
-                            ) : (
-                                <>
-                                    <Save className="w-4 h-4" />
-                                    <span>Simpan Semua Pengaturan</span>
-                                </>
-                            )}
-                        </button>
-
-                        {isDirty && (
-                            <button
-                                type="button"
-                                onClick={handleReset}
-                                className="px-5 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition cursor-pointer"
-                            >
-                                Reset
-                            </button>
-                        )}
                     </div>
                 </div>
 
@@ -460,12 +434,9 @@ export default function SettingsPage() {
                     {/* CARD 3: LIVE MONITOR STATUS */}
                     <div className="bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-3xl p-6 shadow-xs space-y-4">
                         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                            <span className="text-x font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                 <Sparkles className="w-4 h-4 text-emerald-500" />
                                 <span>Pertinjau</span>
-                            </span>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold">
-                                REALTIME
                             </span>
                         </div>
 
@@ -493,7 +464,7 @@ export default function SettingsPage() {
                                     ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                                     : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
                                     }`}>
-                                    {pengumumanDibuka ? 'Rilis Langsung' : 'Sesuai Jadwal'}
+                                    {pengumumanDibuka ? 'Rilis' : 'Sesuai Jadwal'}
                                 </span>
                             </div>
 
@@ -511,75 +482,6 @@ export default function SettingsPage() {
                                 </span>
                             </div>
                         </div>
-                    </div>
-
-                    {/* CARD 4: PENGARUH KE HALAMAN SISWA */}
-                    <div className="bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-3xl p-6 shadow-xs space-y-4">
-                        <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                            <Layers className="w-4 h-4 text-emerald-500" />
-                            <span>Sinkronisasi Otomatis ke Siswa</span>
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            Saat pengaturan disimpan, seluruh komponen siswa di bawah ini otomatis menyesuaikan:
-                        </p>
-
-                        <div className="space-y-2.5 text-xs">
-                            <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800">
-                                <Globe className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                                <div>
-                                    <div className="font-bold text-slate-900 dark:text-white">Landing Page Utama</div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                                        Badge hero slider otomatis menampilkan <strong className="text-emerald-600">TA {tahunAjaran}</strong>.
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800">
-                                <Sliders className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                                <div>
-                                    <div className="font-bold text-slate-900 dark:text-white">Dashboard Siswa</div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                                        Banner sambutan menyapa calon siswa dengan <strong className="text-emerald-600">Tahun Ajaran {tahunAjaran}</strong>.
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800">
-                                <FileText className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                                <div>
-                                    <div className="font-bold text-slate-900 dark:text-white">Cetak Kartu Ujian & Formulir</div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                                        Judul kop dan QR Code verifikasi PDF memuat <strong className="text-emerald-600">TA {tahunAjaran}</strong>.
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800">
-                                <GraduationCap className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                                <div>
-                                    <div className="font-bold text-slate-900 dark:text-white">Pengumuman Kelulusan</div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                                        Hitung mundur dan rilis hasil kelulusan siswa disinkronkan tepat waktu.
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* CARD 5: PANDUAN PERGANTIAN TAHUN */}
-                    <div className="p-5 rounded-3xl bg-slate-100 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 space-y-3">
-                        <div className="flex items-center gap-2">
-                            <HelpCircle className="w-4 h-4 text-emerald-500" />
-                            <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                                Panduan Pergantian Tahun
-                            </h4>
-                        </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                            Ketika tahun ajaran baru tiba, panitia cukup mengetikkan tahun baru pada isian (misal: <strong>2027/2028</strong>) lalu simpan.
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed border-t border-slate-200 dark:border-slate-800 pt-2">
-                            Seluruh data pendaftar lama tetap aman tersimpan sebagai arsip dan dapat difilter di menu <Link href="/pendaftar" className="text-emerald-600 font-bold hover:underline">Data Pendaftar</Link>.
-                        </p>
                     </div>
                 </div>
             </form>

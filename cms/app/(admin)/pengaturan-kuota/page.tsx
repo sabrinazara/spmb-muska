@@ -182,24 +182,12 @@ export default function PengaturanKuotaPage() {
             <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 text-white rounded-3xl p-6 sm:p-8 shadow-md relative overflow-hidden">
                 <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="max-w-2xl">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-amber-300 text-xs font-semibold uppercase tracking-wider mb-3">
-                            <span>Sistem Seleksi Otomatis / Manual</span>
-                        </div>
                         <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white leading-tight">
                             Manajemen Kuota Jurusan & Seleksi Ranking
                         </h1>
                         <p className="text-xs sm:text-sm text-emerald-100/90 mt-2 leading-relaxed">
-                            Atur daya tampung (kuota maksimal) setiap kompetensi keahlian dan eksekusi seleksi otomatis berdasarkan peringkat Nilai Ujian CBT tertinggi.
+                            Atur daya tampung setiap kompetensi keahlian dan eksekusi seleksi otomatis berdasarkan peringkat Nilai Ujian CBT tertinggi.
                         </p>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                        <button
-                            onClick={() => setShowConfirmModal(true)}
-                            className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow-lg hover:shadow-xl transition flex items-center justify-center gap-2 cursor-pointer transform active:scale-95"
-                        >
-                            <span>Jalankan Seleksi Otomatis</span>
-                        </button>
                     </div>
                 </div>
             </div>
@@ -233,7 +221,7 @@ export default function PengaturanKuotaPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
                             Total Kuota Tersedia
                         </span>
                         <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
@@ -251,7 +239,7 @@ export default function PengaturanKuotaPage() {
 
                 <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
                             Peserta Siap Seleksi
                         </span>
                         <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
@@ -269,7 +257,7 @@ export default function PengaturanKuotaPage() {
 
                 <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
                             Siswa Lulus Seleksi
                         </span>
                         <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center">
@@ -289,7 +277,7 @@ export default function PengaturanKuotaPage() {
 
                 <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
                             Sisa Kuota Kosong
                         </span>
                         <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
@@ -336,7 +324,7 @@ export default function PengaturanKuotaPage() {
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
-                            <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider">
+                            <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-bold">
                                 <tr>
                                     <th className="px-5 py-3.5">Nama Kompetensi Keahlian</th>
                                     <th className="px-4 py-3.5 text-center">Kuota (Kursi)</th>
@@ -474,7 +462,7 @@ export default function PengaturanKuotaPage() {
                                                         onClick={() => handleStartEdit(j)}
                                                         className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-emerald-500 text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold text-xs transition cursor-pointer"
                                                     >
-                                                        Ubah Kuota
+                                                        Edit
                                                     </button>
                                                 )}
                                             </td>
@@ -494,34 +482,6 @@ export default function PengaturanKuotaPage() {
                         />
                     </div>
                 )}
-            </div>
-
-            {/* SELEKSI OTOMATIS EXPLANATION BANNER */}
-            <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 text-xs space-y-3">
-                <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-sm">
-                    <ShieldAlert className="w-4 h-4 text-emerald-500" />
-                    <span>Algoritma Seleksi Otomatis Kuota SPMB MUSKA</span>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-slate-600 dark:text-slate-400">
-                    <div className="p-3 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
-                        <div className="font-bold text-slate-900 dark:text-white">1. Filter Peserta Valid</div>
-                        <p>
-                            Sistem hanya memproses calon siswa dengan status berkas <strong>VALID (Terverifikasi)</strong> dan telah memiliki <strong>Nilai Ujian CBT</strong>.
-                        </p>
-                    </div>
-                    <div className="p-3 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
-                        <div className="font-bold text-slate-900 dark:text-white">2. Perankingan Tiap Jurusan</div>
-                        <p>
-                            Peserta diurutkan descending berdasarkan Nilai Ujian CBT tertinggi. Jika nilai sama, prioritas diberikan pada siswa yang mendaftar lebih awal.
-                        </p>
-                    </div>
-                    <div className="p-3 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
-                        <div className="font-bold text-slate-900 dark:text-white">3. Alokasi Kuota & Status</div>
-                        <p>
-                            Peringkat 1 s/d Kuota Maksimal ditetapkan <strong>LULUS</strong>. Peserta melebihi kuota otomatis ditetapkan sebagai <strong>CADANGAN</strong>.
-                        </p>
-                    </div>
-                </div>
             </div>
 
             {/* CONFIRMATION MODAL SELEKSI OTOMATIS */}

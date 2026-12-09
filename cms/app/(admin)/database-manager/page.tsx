@@ -179,10 +179,6 @@ export default function DatabaseManagerPage() {
             {/* HEADER BANNER */}
             <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 text-white rounded-3xl p-6 sm:p-8 shadow-md relative overflow-hidden">
                 <div className="relative z-10 max-w-2xl">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-amber-300 text-xs font-semibold uppercase tracking-wider mb-3">
-                        <HardDrive className="w-3.5 h-3.5" />
-                        <span>Disaster Recovery & Database Manager</span>
-                    </div>
                     <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white leading-tight">
                         Pusat Cadangan & Pemulihan Database
                     </h1>
@@ -195,13 +191,12 @@ export default function DatabaseManagerPage() {
             {/* ALERT NOTIFICATION */}
             {alertMsg && (
                 <div
-                    className={`p-4 rounded-2xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs animate-in fade-in duration-200 ${
-                        alertMsg.type === 'success'
-                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
-                            : alertMsg.type === 'warning'
+                    className={`p-4 rounded-2xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs animate-in fade-in duration-200 ${alertMsg.type === 'success'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                        : alertMsg.type === 'warning'
                             ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800'
                             : 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
-                    }`}
+                        }`}
                 >
                     <div className="flex items-center gap-2.5">
                         {alertMsg.type === 'success' ? (
@@ -285,7 +280,7 @@ export default function DatabaseManagerPage() {
                             ) : (
                                 <>
                                     <Download className="w-4 h-4" />
-                                    <span>Backup Data Sekarang (.json)</span>
+                                    <span>Backup Data (.json)</span>
                                 </>
                             )}
                         </button>
@@ -379,34 +374,6 @@ export default function DatabaseManagerPage() {
                                 </>
                             )}
                         </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* SAFETY NOTICE BANNER */}
-            <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 text-xs space-y-3">
-                <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-sm">
-                    <ShieldAlert className="w-4 h-4 text-emerald-500" />
-                    <span>Panduan Keamanan Disaster Recovery SPMB MUSKA</span>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-slate-600 dark:text-slate-400">
-                    <div className="p-3 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
-                        <div className="font-bold text-slate-900 dark:text-white">Prisma Atomic Transaction</div>
-                        <p>
-                            Proses restore dijalankan dalam satu blok <code>prisma.$transaction</code>. Jika terjadi gangguan pada salah satu baris data, perubahan otomatis di-rollback tanpa merusak data lain.
-                        </p>
-                    </div>
-                    <div className="p-3 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
-                        <div className="font-bold text-slate-900 dark:text-white">Mekanisme Upsert Pintar</div>
-                        <p>
-                            Sistem menggunakan metode upsert berdasarkan NISN pendaftar dan nama jurusan, sehingga data yang sudah ada akan diperbarui tanpa membuat duplikasi entitas.
-                        </p>
-                    </div>
-                    <div className="p-3 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
-                        <div className="font-bold text-slate-900 dark:text-white">Audit Trail Otomatis</div>
-                        <p>
-                            Setiap aktivitas Backup dan Restore secara transparan dicatat dalam tabel Audit Log lengkap dengan identitas administrator dan waktu eksekusi.
-                        </p>
                     </div>
                 </div>
             </div>

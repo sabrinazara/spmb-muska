@@ -145,9 +145,6 @@ export default function CmsGuruPenilaianCbtPage() {
             {/* Editorial Workbench Header */}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-                        Daftar Peserta Seleksi Masuk
-                    </p>
                     <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
                         Lembar Penilaian CBT Calon Siswa
                     </h2>
@@ -193,19 +190,17 @@ export default function CmsGuruPenilaianCbtPage() {
                                     setStatusFilter(tab.key);
                                     setCurrentPage(1);
                                 }}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                    active
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${active
                                         ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
                                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                                }`}
+                                    }`}
                             >
                                 <span>{tab.label}</span>
                                 <span
-                                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums ${
-                                        active
+                                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums ${active
                                             ? 'bg-emerald-600 text-white'
                                             : 'bg-slate-300/60 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                                    }`}
+                                        }`}
                                 >
                                     {tab.count}
                                 </span>
@@ -239,7 +234,7 @@ export default function CmsGuruPenilaianCbtPage() {
             <div className="bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-2xl shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm">
-                        <thead className="bg-slate-50/90 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <thead className="bg-slate-50/90 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             <tr>
                                 <th className="py-3.5 px-4">Peserta Seleksi</th>
                                 <th className="py-3.5 px-4">Asal &amp; Jurusan Pilihan</th>
@@ -295,22 +290,21 @@ export default function CmsGuruPenilaianCbtPage() {
                                             <td className="py-3.5 px-4">
                                                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
                                                     <span
-                                                        className={`w-2 h-2 rounded-full ${
-                                                            student.effectiveStatusProgres === 'SELESAI'
+                                                        className={`w-2 h-2 rounded-full ${student.effectiveStatusProgres === 'SELESAI'
                                                                 ? 'bg-emerald-500'
                                                                 : student.effectiveStatusProgres ===
-                                                                  'MENUNGGU_PENILAIAN'
-                                                                ? 'bg-amber-500'
-                                                                : 'bg-slate-400'
-                                                        }`}
+                                                                    'MENUNGGU_PENILAIAN'
+                                                                    ? 'bg-amber-500'
+                                                                    : 'bg-slate-400'
+                                                            }`}
                                                     />
                                                     <span className="text-slate-700 dark:text-slate-300">
                                                         {student.effectiveStatusProgres === 'SELESAI'
                                                             ? 'Selesai'
                                                             : student.effectiveStatusProgres ===
-                                                              'MENUNGGU_PENILAIAN'
-                                                            ? 'Menunggu'
-                                                            : 'Belum Tes'}
+                                                                'MENUNGGU_PENILAIAN'
+                                                                ? 'Menunggu'
+                                                                : 'Belum Tes'}
                                                     </span>
                                                 </span>
                                             </td>
@@ -331,11 +325,10 @@ export default function CmsGuruPenilaianCbtPage() {
                                                     <div className="w-28 space-y-1">
                                                         <div className="flex items-baseline justify-between font-mono tabular-nums">
                                                             <span
-                                                                className={`font-black text-sm ${
-                                                                    cbt.nilaiAkhir >= kkm
+                                                                className={`font-black text-sm ${cbt.nilaiAkhir >= kkm
                                                                         ? 'text-emerald-600 dark:text-emerald-400'
                                                                         : 'text-rose-600 dark:text-rose-400'
-                                                                }`}
+                                                                    }`}
                                                             >
                                                                 {cbt.nilaiAkhir}
                                                             </span>
@@ -345,11 +338,10 @@ export default function CmsGuruPenilaianCbtPage() {
                                                         </div>
                                                         <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                                                             <div
-                                                                className={`h-full rounded-full ${
-                                                                    cbt.nilaiAkhir >= kkm
+                                                                className={`h-full rounded-full ${cbt.nilaiAkhir >= kkm
                                                                         ? 'bg-emerald-500'
                                                                         : 'bg-rose-500'
-                                                                }`}
+                                                                    }`}
                                                                 style={{
                                                                     width: `${Math.min(
                                                                         100,
@@ -366,27 +358,21 @@ export default function CmsGuruPenilaianCbtPage() {
                                                 )}
                                             </td>
 
-                                            <td className="py-3.5 px-4 space-y-1">
+                                            <td className="py-3.5 px-2 space-y-1">
                                                 <span
                                                     className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold border ${badge.cls}`}
                                                 >
                                                     {badge.label}
                                                 </span>
-                                                {cbt?.jurusanDiterima && (
-                                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
-                                                        {cbt.jurusanDiterima}
-                                                    </div>
-                                                )}
                                             </td>
 
                                             <td className="py-3.5 px-4 text-right">
                                                 <Link
                                                     href={`/guru/penilaian-cbt/${student.id}`}
-                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                                                        isDone
+                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${isDone
                                                             ? 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                                                             : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
-                                                    }`}
+                                                        }`}
                                                 >
                                                     <span>{isDone ? 'Edit Nilai' : 'Beri Nilai'}</span>
                                                     <ArrowRight className="w-3.5 h-3.5" />

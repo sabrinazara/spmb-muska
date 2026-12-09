@@ -141,7 +141,7 @@ export default function AuditTrailPage() {
                     if (res.ok) {
                         setActionMsg({ type: 'success', text: result.message || 'Catatan audit berhasil dihapus.' });
                         cmsToast.delete('Catatan audit berhasil dihapus.', 'Penghapusan Log Berhasil');
-                        
+
                         // Adjust current page if last item on this page is deleted
                         if (currentLogs.length === 1 && currentPage > 1) {
                             setCurrentPage((prev) => prev - 1);
@@ -242,7 +242,6 @@ export default function AuditTrailPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
                 <div>
                     <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-                        <ShieldCheck className="w-5 h-5 text-emerald-500" />
                         <span>Audit Trail & Riwayat Aktivitas Panitia</span>
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -257,7 +256,7 @@ export default function AuditTrailPage() {
                         title="Segarkan Log"
                     >
                         <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? 'animate-spin' : ''}`} />
-                        <span>Segarkan</span>
+                        <span>Refresh</span>
                     </button>
 
                     {logs.length > 0 && (
@@ -267,7 +266,7 @@ export default function AuditTrailPage() {
                             title="Bersihkan Semua Catatan Audit Log"
                         >
                             <Trash2 className="w-4 h-4 text-rose-500" />
-                            <span>Bersihkan Semua Log</span>
+                            <span>Hapus Semua</span>
                         </button>
                     )}
                 </div>
@@ -276,11 +275,10 @@ export default function AuditTrailPage() {
             {/* Notification alert */}
             {actionMsg && (
                 <div
-                    className={`p-4 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs animate-in fade-in duration-200 ${
-                        actionMsg.type === 'success'
-                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                            : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                    }`}
+                    className={`p-4 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-between border shadow-2xs animate-in fade-in duration-200 ${actionMsg.type === 'success'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                        : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                        }`}
                 >
                     <div className="flex items-center gap-2">
                         {actionMsg.type === 'success' ? (
@@ -327,7 +325,7 @@ export default function AuditTrailPage() {
             <div className="bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-2xl shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm">
-                        <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[11px] font-bold">
+                        <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
                             <tr>
                                 <th className="p-3.5">Waktu Aktivitas</th>
                                 <th className="p-3.5">Administrator</th>
@@ -432,11 +430,10 @@ export default function AuditTrailPage() {
                                         <button
                                             key={`page-${pageNum}`}
                                             onClick={() => setCurrentPage(pageNum)}
-                                            className={`min-w-8 h-8 px-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                                isActive
-                                                    ? 'bg-emerald-600 text-white shadow-xs'
-                                                    : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300'
-                                            }`}
+                                            className={`min-w-8 h-8 px-2 rounded-lg text-xs font-bold transition cursor-pointer ${isActive
+                                                ? 'bg-emerald-600 text-white shadow-xs'
+                                                : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300'
+                                                }`}
                                         >
                                             {pageNum}
                                         </button>

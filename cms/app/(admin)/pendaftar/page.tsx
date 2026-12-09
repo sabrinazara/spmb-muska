@@ -133,11 +133,10 @@ export default function PendaftarManagementPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
                 <div>
                     <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-                        <Users className="w-5 h-5 text-emerald-500" />
                         <span>Manajemen Calon Siswa & Verifikasi Berkas</span>
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Kelola data pendaftar, pencocokan AI OCR, status berkas, ruang ujian, dan kelulusan
+                        Kelola data pendaftar
                     </p>
                 </div>
 
@@ -147,7 +146,7 @@ export default function PendaftarManagementPage() {
                         className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer"
                     >
                         <Download className="w-4 h-4" />
-                        <span>Ekspor Data Dapodik (CSV/Excel)</span>
+                        <span>Export</span>
                     </button>
                 </div>
             </div>

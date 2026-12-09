@@ -385,33 +385,6 @@ function GuruLayoutInner({ children }: { children: React.ReactNode }) {
                                                     </Link>
                                                 );
                                             })}
-
-                                            {/* Logout Item di Sidebar Menu (Bagian Pengaturan Akun) */}
-                                            {group.key === 'akun' && (
-                                                <button
-                                                    type="button"
-                                                    onClick={handleLogout}
-                                                    title={isCollapsed ? 'Logout' : undefined}
-                                                    className={`w-full flex items-center gap-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                                                        isCollapsed
-                                                            ? 'lg:justify-center lg:px-0 lg:w-11 lg:h-11 lg:mx-auto px-3 py-2'
-                                                            : 'px-3 py-2'
-                                                    } ${
-                                                        isDark
-                                                            ? 'text-rose-400 hover:text-rose-200 hover:bg-rose-500/15'
-                                                            : 'text-rose-600 hover:text-rose-700 hover:bg-rose-50'
-                                                    }`}
-                                                >
-                                                    <LogOut className="w-4 h-4 shrink-0" />
-                                                    <span
-                                                        className={`truncate ${
-                                                            isCollapsed ? 'lg:hidden block' : 'block'
-                                                        }`}
-                                                    >
-                                                        Logout
-                                                    </span>
-                                                </button>
-                                            )}
                                         </div>
                                     )}
                                 </div>

@@ -160,10 +160,10 @@ export default function AdminAnalyticsDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
                 <div>
                     <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                        Ringkasan Operasional Penerimaan Siswa Baru
+                        Ringkasan Operasional SPMB
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Pemantauan pendaftaran calon siswa baru
+                        Pemantau pendaftaran calon siswa/i baru
                     </p>
                 </div>
 
@@ -182,7 +182,7 @@ export default function AdminAnalyticsDashboard() {
                         className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer"
                     >
                         <Download className="w-4 h-4" />
-                        <span>Ekspor Excel / CSV</span>
+                        <span>Export</span>
                     </button>
                 </div>
             </div>
@@ -192,7 +192,7 @@ export default function AdminAnalyticsDashboard() {
                 {/* 1. Total Pendaftar */}
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 shadow-xs relative overflow-hidden group">
                     <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                             Total Pendaftar
                         </span>
                         <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
@@ -212,7 +212,7 @@ export default function AdminAnalyticsDashboard() {
                 {/* 2. Berkas Terverifikasi */}
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 shadow-xs relative overflow-hidden group">
                     <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                             Berkas Terverifikasi
                         </span>
                         <div className="w-8 h-8 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30 flex items-center justify-center">
@@ -243,7 +243,7 @@ export default function AdminAnalyticsDashboard() {
                 {/* 3. Menunggu Verifikasi */}
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 shadow-xs relative overflow-hidden group">
                     <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                             Menunggu Verifikasi
                         </span>
                         <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center">
@@ -261,7 +261,7 @@ export default function AdminAnalyticsDashboard() {
                 {/* 4. Kelulusan Siswa */}
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 shadow-xs relative overflow-hidden group">
                     <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                             Siswa Dinyatakan Lulus
                         </span>
                         <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
@@ -336,7 +336,7 @@ export default function AdminAnalyticsDashboard() {
 
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm">
-                        <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
+                        <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
                             <tr>
                                 <th className="py-2.5 px-3">Nama Lengkap</th>
                                 <th className="py-2.5 px-3">NISN</th>
