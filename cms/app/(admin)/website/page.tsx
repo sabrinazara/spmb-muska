@@ -235,7 +235,8 @@ export default function WebsiteManagerPage() {
                     </div>
 
                     <a
-                        href="http://localhost:3000"
+                        href={USER_URL}
+                        suppressHydrationWarning
                         target="_blank"
                         rel="noreferrer"
                         className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white transition flex items-center justify-center gap-2 self-start md:self-auto cursor-pointer"

@@ -38,7 +38,7 @@ import {
   CheckCircle,
   ExternalLink,
 } from 'lucide-react';
-import { API_ENDPOINTS } from '@/lib/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '@/lib/api';
 import ChatbotRAG from '@/components/ChatbotRAG';
 import RegistrationClosedModal from '@/components/RegistrationClosedModal';
 import LandingHeader from '@/components/LandingHeader';
@@ -150,15 +150,9 @@ export default function HomePage() {
     }
   };
 
-  // Format display URL: if starts with /uploads/, prepend NEXT_PUBLIC_API_URL
+  // Format display URL menggunakan helper terpusat (mendukung localhost & IP LAN HP)
   const getFullUrl = (url: string | null | undefined, fallback: string = '/logo.png') => {
-    if (!url) return fallback;
-    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) return url;
-    if (url.startsWith('/uploads/')) {
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-      return `${apiBase}${url}`;
-    }
-    return url;
+    return resolveMediaUrl(url, fallback);
   };
 
   // Dark Mode State
@@ -426,7 +420,13 @@ export default function HomePage() {
         )}
       </AnimatePresence>
 
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
+      <div className="relative min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
+      {/* Base Square Grid Pattern Layer (Layer paling dasar, flat tanpa gradient) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 z-0 pointer-events-none bg-landing-grid-pattern"
+      />
+
       {/* ========================================================
                 FIXED FLOATING HEADER
             ======================================================== */}
@@ -441,7 +441,7 @@ export default function HomePage() {
       {/* ========================================================
                 3. HERO SECTION (SLIDER CAROUSEL DENGAN FRAMER MOTION)
             ======================================================== */}
-      <section id="beranda" className="relative overflow-hidden bg-slate-900 text-white">
+      <section id="beranda" className="relative z-10 overflow-hidden bg-slate-900 text-white">
         {sliders.length > 0 ? (
           <div className="relative h-[480px] sm:h-[560px] lg:h-[620px] w-full">
             <AnimatePresence mode="wait">
@@ -595,9 +595,10 @@ export default function HomePage() {
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.2 }}
-        className="py-20 max-w-7xl mx-auto px-4 sm:px-8"
+        className="relative z-10 py-20 bg-slate-50 dark:bg-slate-950"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           {/* Left: Photo & Frame (5 Cols) */}
           <motion.div variants={fadeInLeft} className="lg:col-span-5 flex justify-center">
             <motion.div
@@ -655,15 +656,13 @@ export default function HomePage() {
                 <Award className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
               </div>
               <div className="min-w-0">
-                <div className="text-9px] font-bold text-slate-500 dark:text-slate-400">
-                  Moto
-                </div>
                 <div className="font-dancing text-xl sm:text-2xl font-bold text-emerald-800 dark:text-emerald-300 tracking-wide leading-tight mt-0.5">
                   &ldquo;{profil.motto || 'Sukses · Jaya · Bermanfaat · Inspiratif'}&rdquo;
                 </div>
               </div>
             </motion.div>
-          </motion.div>
+            </motion.div>
+          </div>
         </div>
       </motion.section>
 
@@ -675,11 +674,11 @@ export default function HomePage() {
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.15 }}
-        className="py-16 bg-slate-100/70 dark:bg-slate-900/40 border-y border-slate-200 dark:border-slate-800"
+        className="relative z-10 py-16 bg-slate-100/35 dark:bg-slate-900/35 border-y border-slate-200/90 dark:border-slate-800"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
           <motion.div variants={fadeInUp} className="text-center max-w-2xl mx-auto space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold  ">
               <Users className="w-3.5 h-3.5" />
               <span>Struktur Manajemen</span>
             </div>
@@ -768,10 +767,11 @@ export default function HomePage() {
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.15 }}
-        className="py-20 max-w-7xl mx-auto px-4 sm:px-8 space-y-12"
+        className="relative z-10 py-20 bg-slate-50 dark:bg-slate-950"
       >
-        <motion.div variants={fadeInUp} className="text-center max-w-2xl mx-auto space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-12">
+          <motion.div variants={fadeInUp} className="text-center max-w-2xl mx-auto space-y-2">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
             <GraduationCap className="w-3.5 h-3.5" />
             <span>Pendidik Berpengalaman</span>
           </div>
@@ -857,6 +857,7 @@ export default function HomePage() {
             </motion.button>
           </div>
         )}
+        </div>
       </motion.section>
 
       {/* ========================================================
@@ -867,11 +868,11 @@ export default function HomePage() {
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.15 }}
-        className="py-20 bg-slate-100/70 dark:bg-slate-900/40 border-t border-slate-200 dark:border-slate-800"
+        className="relative z-10 py-20 bg-slate-100/35 dark:bg-slate-900/35 border-t border-slate-200/90 dark:border-slate-800"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-12">
           <motion.div variants={fadeInUp} className="text-center max-w-2xl mx-auto space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold">
               <Award className="w-3.5 h-3.5" />
               <span>Kompetensi Keahlian</span>
             </div>
@@ -1019,7 +1020,7 @@ export default function HomePage() {
       {/* ========================================================
                 7. MITRA DUNIA USAHA & INDUSTRI (MARQUEE ANIMASI)
             ======================================================== */}
-      <section id="mitra" className="py-16 bg-slate-900 text-white overflow-hidden relative">
+      <section id="mitra" className="py-16 bg-slate-900 text-white overflow-hidden relative z-10">
         <style
           dangerouslySetInnerHTML={{
             __html: `
@@ -1049,7 +1050,7 @@ export default function HomePage() {
           variants={fadeInUp}
           className="max-w-7xl mx-auto px-4 sm:px-8 text-center space-y-3 mb-8"
         >
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase tracking-wider">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
             <Building2 className="w-3.5 h-3.5" />
             <span>Kemitraan Industri</span>
           </div>
@@ -1094,8 +1095,9 @@ export default function HomePage() {
       {/* ========================================================
                 8. KEUNGGULAN SEKOLAH (FONT POPPINS & WARNA HIJAU/EMERALD)
             ======================================================== */}
-      <section id="keunggulan" className="py-16 sm:py-24 max-w-7xl mx-auto px-4 sm:px-8">
-        <div className="border-b border-slate-200 dark:border-slate-800 pb-5 mb-10">
+      <section id="keunggulan" className="relative z-10 py-16 sm:py-24 bg-slate-50 dark:bg-slate-950">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8">
+          <div className="border-b border-slate-200 dark:border-slate-800 pb-5 mb-10">
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Keunggulan Sekolah
           </h2>
@@ -1239,6 +1241,7 @@ export default function HomePage() {
             </AnimatePresence>
           </div>
         </div>
+        </div>
       </section>
 
       {/* ========================================================
@@ -1249,12 +1252,12 @@ export default function HomePage() {
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.15 }}
-        className="py-20 bg-slate-100/70 dark:bg-slate-900/40 border-t border-slate-200 dark:border-slate-800"
+        className="relative z-10 py-20 bg-slate-100/35 dark:bg-slate-900/35 border-t border-slate-200/90 dark:border-slate-800"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-12">
           <motion.div variants={fadeInUp} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>Informasi & Berita</span>
               </div>
@@ -1345,12 +1348,12 @@ export default function HomePage() {
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.15 }}
-        className="py-20 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800"
+        className="relative z-10 py-20 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-12">
           <motion.div variants={fadeInUp} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Jadwal & Agenda</span>
               </div>
@@ -1466,7 +1469,7 @@ export default function HomePage() {
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.15 }}
-        className="py-20 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800"
+        className="relative z-10 py-20 bg-slate-100/35 dark:bg-slate-900/35 border-t border-slate-200/90 dark:border-slate-800"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-8">
           {/* Header Prestasi (Poppins Font, No font-serif) */}
@@ -1592,12 +1595,12 @@ export default function HomePage() {
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.15 }}
-        className="py-20 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800"
+        className="relative z-10 py-20 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-12">
           <motion.div variants={fadeInUp} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
                 <ImageIcon className="w-3.5 h-3.5" />
                 <span>Dokumentasi Visual</span>
               </div>

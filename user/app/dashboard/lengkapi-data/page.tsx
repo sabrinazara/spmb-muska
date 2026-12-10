@@ -18,8 +18,16 @@ import {
     Award,
     BookOpen,
     X,
+    Lock,
 } from 'lucide-react';
 import { API_ENDPOINTS } from '@/lib/api';
+import {
+    getBiodataStepMissingFields,
+    isBiodataStepComplete,
+    isBiodataStepUnlocked,
+    getFirstIncompleteBiodataStep,
+    isAllBiodataStepsComplete,
+} from '@/lib/registration-steps';
 
 const GisMapPicker = dynamic(() => import('@/components/GisMapPicker'), {
     ssr: false,
@@ -77,11 +85,11 @@ export default function LengkapiDataPage() {
         jurusan: 'Teknik Jaringan Komputer dan Telekomunikasi',
 
         // 4. Ukuran Baju
-        ukuranBaju: 'M (40-45 kg)',
+        ukuranBaju: '',
         ukuranBajuLainnya: '',
 
         // 5. Intra & Ekstrakurikuler
-        intrakurikuler: 'IPM',
+        intrakurikuler: '',
         ekstrakurikuler: [] as string[],
     });
 
@@ -162,8 +170,7 @@ export default function LengkapiDataPage() {
                             data.jurusan && (j.toLowerCase().includes(data.jurusan.toLowerCase()) || data.jurusan.toLowerCase().includes(j.toLowerCase()))
                         ) || data.jurusan || JURUSAN_OPTIONS[0];
 
-                    setFormData((prev) => ({
-                        ...prev,
+                    const hydrated = {
                         namaLengkap: data.namaLengkap || data.user?.nama || '',
                         jenisKelamin: data.jenisKelamin || 'Laki-laki',
                         agama: data.agama || 'Islam',
@@ -189,11 +196,14 @@ export default function LengkapiDataPage() {
                         alamatWali: data.alamatWali || '',
                         noHpWali: data.noHpWali || '',
                         jurusan: matchedJurusan,
-                        ukuranBaju: data.ukuranBaju || 'M (40-45 kg)',
+                        ukuranBaju: data.ukuranBaju || '',
                         ukuranBajuLainnya: data.ukuranBajuLainnya || '',
-                        intrakurikuler: data.intrakurikuler || 'IPM',
+                        intrakurikuler: data.intrakurikuler || '',
                         ekstrakurikuler: Array.isArray(data.ekstrakurikuler) ? data.ekstrakurikuler : [],
-                    }));
+                    };
+                    setFormData(hydrated);
+                    const firstIncomplete = getFirstIncompleteBiodataStep(hydrated);
+                    setCurrentStep(firstIncomplete ?? 1);
                 }
             })
             .catch((err) => console.error('Fetch error:', err))
@@ -248,8 +258,37 @@ export default function LengkapiDataPage() {
         return { value: bmi.toFixed(1), category, color };
     };
 
-    const handleSubmit = async (e?: React.FormEvent) => {
+    const handleSubmit = async (e?: React.FormEvent, isDraft: boolean = false) => {
         if (e) e.preventDefault();
+
+        if (!isDraft && currentStep < 5) {
+            if (isCurrentStepValid) {
+                setCurrentStep((prev) => Math.min(5, prev + 1));
+                setMessage(null);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+                setMessage({
+                    type: 'error',
+                    text: `Step ${currentStep} (${STEPS.find((s) => s.id === currentStep)?.title || ''}) belum lengkap. Lengkapi: ${missingCurrentStep.join(', ')}.`,
+                });
+            }
+            return;
+        }
+
+        if (!isDraft) {
+            const firstIncomplete = getFirstIncompleteBiodataStep(formData);
+            if (firstIncomplete !== null) {
+                const missing = getBiodataStepMissingFields(firstIncomplete, formData);
+                setCurrentStep(firstIncomplete);
+                setMessage({
+                    type: 'error',
+                    text: `Step ${firstIncomplete} (${STEPS.find((s) => s.id === firstIncomplete)?.title || ''}) belum lengkap. Lengkapi: ${missing.join(', ')}.`,
+                });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+            }
+        }
+
         setSaving(true);
         setMessage(null);
 
@@ -280,9 +319,13 @@ export default function LengkapiDataPage() {
             const result = await res.json();
 
             if (res.ok) {
+                const allComplete = isAllBiodataStepsComplete(formData);
+                window.dispatchEvent(new Event('pendaftaran-updated'));
                 setMessage({
                     type: 'success',
-                    text: 'Formulir data diri berhasil disimpan! Data Anda telah terintegrasi dengan database panitia SPMB.',
+                    text: allComplete
+                        ? 'Formulir biodata lengkap (Step 1-5) berhasil disimpan! Tahap Unggah Berkas di Dashboard kini sudah terbuka.'
+                        : 'Draft sementara berhasil disimpan. Lengkapi seluruh 5 step formulir secara berurutan agar tahap Unggah Berkas terbuka.',
                 });
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             } else {
@@ -368,6 +411,9 @@ export default function LengkapiDataPage() {
     }
 
     const bmiInfo = calculateBMI();
+    const missingCurrentStep = getBiodataStepMissingFields(currentStep, formData);
+    const isCurrentStepValid = missingCurrentStep.length === 0;
+    const isAllStepsValid = isAllBiodataStepsComplete(formData);
 
     return (
         <div className="space-y-6 font-sans antialiased pb-12">
@@ -416,28 +462,51 @@ export default function LengkapiDataPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                     {STEPS.map((step) => {
                         const isActive = currentStep === step.id;
-                        const isDone = currentStep > step.id;
+                        const unlocked = isBiodataStepUnlocked(step.id, formData);
+                        const isDone = unlocked && isBiodataStepComplete(step.id, formData) && !isActive;
                         const StepIcon = step.icon;
 
                         return (
                             <button
                                 key={step.id}
-                                onClick={() => setCurrentStep(step.id)}
-                                className={`flex flex-col text-left p-3 rounded-xl transition-all cursor-pointer relative ${isActive
-                                    ? 'bg-emerald-600 text-white shadow-md'
-                                    : isDone
-                                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/60 text-emerald-900 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                                        : 'bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
-                                    }`}
+                                type="button"
+                                disabled={!unlocked}
+                                aria-disabled={!unlocked}
+                                title={
+                                    !unlocked
+                                        ? `Terkunci: Selesaikan Step ${step.id - 1} terlebih dahulu`
+                                        : step.title
+                                }
+                                onClick={() => {
+                                    if (!unlocked) return;
+                                    setCurrentStep(step.id);
+                                }}
+                                className={`flex flex-col text-left p-3 rounded-xl transition-all relative ${
+                                    !unlocked
+                                        ? 'bg-slate-100/80 dark:bg-slate-900/40 text-slate-400 dark:text-slate-600 border border-slate-200/80 dark:border-slate-800/70 opacity-65 cursor-not-allowed'
+                                        : isActive
+                                            ? 'bg-emerald-600 text-white shadow-md cursor-pointer'
+                                            : isDone
+                                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/60 text-emerald-900 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-pointer'
+                                                : 'bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 cursor-pointer'
+                                }`}
                             >
                                 <div className="flex items-center justify-between w-full mb-1.5">
-                                    <span className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isActive
-                                        ? 'bg-amber-400 text-slate-950'
-                                        : isDone
-                                            ? 'bg-emerald-600 text-white'
-                                            : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                                        }`}>
-                                        {isDone ? (
+                                    <span className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded ${
+                                        !unlocked
+                                            ? 'bg-slate-200/90 dark:bg-slate-800 text-slate-500 dark:text-slate-500'
+                                            : isActive
+                                                ? 'bg-amber-400 text-slate-950'
+                                                : isDone
+                                                    ? 'bg-emerald-600 text-white'
+                                                    : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                                    }`}>
+                                        {!unlocked ? (
+                                            <>
+                                                <Lock className="w-2.5 h-2.5" />
+                                                <span>STEP {step.id}</span>
+                                            </>
+                                        ) : isDone ? (
                                             <>
                                                 <Check className="w-3 h-3 stroke-[3]" />
                                                 <span>SELESAI</span>
@@ -446,11 +515,21 @@ export default function LengkapiDataPage() {
                                             `STEP ${step.id}`
                                         )}
                                     </span>
-                                    <StepIcon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                                    {!unlocked ? (
+                                        <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-600" />
+                                    ) : (
+                                        <StepIcon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                                    )}
                                 </div>
                                 <div className="text-xs font-bold truncate">{step.title}</div>
-                                <div className={`text-[10px] truncate ${isActive ? 'text-emerald-100' : 'text-slate-400 dark:text-slate-500'}`}>
-                                    {step.desc}
+                                <div className={`text-[10px] truncate ${
+                                    !unlocked
+                                        ? 'text-slate-400 dark:text-slate-600'
+                                        : isActive
+                                            ? 'text-emerald-100'
+                                            : 'text-slate-400 dark:text-slate-500'
+                                }`}>
+                                    {!unlocked ? `Selesaikan Step ${step.id - 1} dahulu` : step.desc}
                                 </div>
                             </button>
                         );
@@ -488,7 +567,7 @@ export default function LengkapiDataPage() {
                                     required
                                     value={formData.namaLengkap}
                                     onChange={handleInputChange}
-                                    placeholder="Contoh: Muhammad Faiz Nuaim"
+                                    placeholder="Contoh: faiz nizar nuaim"
                                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition"
                                 />
                             </div>
@@ -684,6 +763,7 @@ export default function LengkapiDataPage() {
                                     <input
                                         type="number"
                                         name="beratBadan"
+                                        required
                                         min={25}
                                         max={160}
                                         value={formData.beratBadan}
@@ -708,6 +788,7 @@ export default function LengkapiDataPage() {
                                     <input
                                         type="number"
                                         name="tinggiBadan"
+                                        required
                                         min={110}
                                         max={215}
                                         value={formData.tinggiBadan}
@@ -1101,69 +1182,101 @@ export default function LengkapiDataPage() {
                 )}
 
                 {/* BOTTOM NAVIGATION CONTROLS */}
-                <div className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
-                    <div>
-                        {currentStep > 1 ? (
+                <div className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3 shadow-xs">
+                    {!isCurrentStepValid ? (
+                        <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-[11px] sm:text-xs text-amber-900 dark:text-amber-200 flex items-start sm:items-center gap-2">
+                            <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+                            <span>
+                                {currentStep < 5 ? 'Step selanjutnya masih terkunci. ' : 'Tombol selesai masih terkunci. '}
+                                Lengkapi field wajib (*): <strong>{missingCurrentStep.join(', ')}</strong>
+                            </span>
+                        </div>
+                    ) : (
+                        <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 text-[11px] sm:text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span>
+                                {currentStep < 5
+                                    ? `Step ${currentStep} lengkap! Step ${currentStep + 1} sudah terbuka.`
+                                    : 'Seluruh Step 1-5 sudah lengkap. Klik "Simpan & Selesaikan Formulir" untuk menyelesaikan tahap ini.'}
+                            </span>
+                        </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div>
+                            {currentStep > 1 ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setCurrentStep((prev) => Math.max(1, prev - 1));
+                                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                                    }}
+                                    className="w-full sm:w-auto px-5 py-2.5 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+                                >
+                                    <ArrowLeft className="w-4 h-4" />
+                                    <span>Sebelumnya</span>
+                                </button>
+                            ) : (
+                                <span className="text-xs text-slate-400 dark:text-slate-500 italic">Langkah 1 dari 5</span>
+                            )}
+                        </div>
+
+                        <div className="flex items-center gap-3 w-full sm:w-auto">
+                            {/* SAVE DRAFT BUTTON */}
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setCurrentStep((prev) => Math.max(1, prev - 1));
-                                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                                }}
-                                className="w-full sm:w-auto px-5 py-2.5 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
-                            >
-                                <ArrowLeft className="w-4 h-4" />
-                                <span>Sebelumnya</span>
-                            </button>
-                        ) : (
-                            <span className="text-xs text-slate-400 dark:text-slate-500 italic">Langkah 1 dari 5</span>
-                        )}
-                    </div>
-
-                    <div className="flex items-center gap-3 w-full sm:w-auto">
-                        {/* SAVE DRAFT BUTTON */}
-                        <button
-                            type="button"
-                            onClick={() => handleSubmit()}
-                            disabled={saving}
-                            className="flex-1 sm:flex-initial px-4 py-2.5 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-semibold rounded-xl transition border border-slate-300 dark:border-slate-700 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
-                        >
-                            <Save className="w-4 h-4 text-slate-500" />
-                            <span>{saving ? 'Menyimpan...' : 'Simpan Sementara'}</span>
-                        </button>
-
-                        {/* NEXT OR FINAL SUBMIT BUTTON */}
-                        {currentStep < 5 ? (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setCurrentStep((prev) => Math.min(5, prev + 1));
-                                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                                }}
-                                className="flex-1 sm:flex-initial px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                                <span>Selanjutnya</span>
-                                <ArrowRight className="w-4 h-4" />
-                            </button>
-                        ) : (
-                            <button
-                                type="submit"
+                                onClick={() => handleSubmit(undefined, true)}
                                 disabled={saving}
-                                className="flex-1 sm:flex-initial px-7 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                                className="flex-1 sm:flex-initial px-4 py-2.5 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-semibold rounded-xl transition border border-slate-300 dark:border-slate-700 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
                             >
-                                {saving ? (
-                                    <>
-                                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                                        <span>Menyimpan Formulir...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <CheckCircle2 className="w-4 h-4 text-amber-300" />
-                                        <span>Simpan & Selesaikan Formulir</span>
-                                    </>
-                                )}
+                                <Save className="w-4 h-4 text-slate-500" />
+                                <span>{saving ? 'Menyimpan...' : 'Simpan Sementara'}</span>
                             </button>
-                        )}
+
+                            {/* NEXT OR FINAL SUBMIT BUTTON */}
+                            {currentStep < 5 ? (
+                                <button
+                                    type="button"
+                                    disabled={!isCurrentStepValid}
+                                    onClick={() => {
+                                        if (!isCurrentStepValid) return;
+                                        setCurrentStep((prev) => Math.min(5, prev + 1));
+                                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                                    }}
+                                    className={`flex-1 sm:flex-initial px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${
+                                        isCurrentStepValid
+                                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md cursor-pointer'
+                                            : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                                    }`}
+                                >
+                                    {!isCurrentStepValid && <Lock className="w-3.5 h-3.5" />}
+                                    <span>{isCurrentStepValid ? 'Selanjutnya' : 'Step Terkunci'}</span>
+                                    {isCurrentStepValid && <ArrowRight className="w-4 h-4" />}
+                                </button>
+                            ) : (
+                                <button
+                                    type="submit"
+                                    disabled={saving || !isAllStepsValid}
+                                    className="flex-1 sm:flex-initial px-7 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                >
+                                    {saving ? (
+                                        <>
+                                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                            <span>Menyimpan Formulir...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            {isAllStepsValid ? (
+                                                <CheckCircle2 className="w-4 h-4 text-amber-300" />
+                                            ) : (
+                                                <Lock className="w-4 h-4" />
+                                            )}
+                                            <span>Simpan & Selesaikan Formulir</span>
+                                        </>
+                                    )}
+                                </button>
+                            )}
+                        </div>
                     </div>
                 </div>
             </form>

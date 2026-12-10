@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { API_ENDPOINTS } from '@/lib/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '@/lib/api';
 
 function updateFaviconElements(logoUrl: string) {
     if (!logoUrl || typeof document === 'undefined') return;
@@ -36,7 +36,7 @@ export default function DynamicFavicon() {
         try {
             const cachedLogo = localStorage.getItem('website_logo_url');
             if (cachedLogo) {
-                updateFaviconElements(cachedLogo);
+                updateFaviconElements(resolveMediaUrl(cachedLogo));
             }
         } catch {
             // Ignore localStorage error
@@ -48,9 +48,7 @@ export default function DynamicFavicon() {
             .then((data) => {
                 const rawLogo = data?.profil?.logoUrl;
                 if (rawLogo) {
-                    const fullUrl = rawLogo.startsWith('/uploads/')
-                        ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + rawLogo
-                        : rawLogo;
+                    const fullUrl = resolveMediaUrl(rawLogo);
 
                     try {
                         localStorage.setItem('website_logo_url', fullUrl);

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Poppins, Dancing_Script } from "next/font/google";
 import "./globals.css";
 import DynamicFavicon from "@/components/DynamicFavicon";
-import { API_ENDPOINTS } from "@/lib/api";
+import { API_ENDPOINTS, resolveMediaUrl } from "@/lib/api";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -27,9 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
     if (res.ok) {
       const data = await res.json();
       if (data?.profil?.logoUrl) {
-        logoUrl = data.profil.logoUrl.startsWith('/uploads/')
-          ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}${data.profil.logoUrl}`
-          : data.profil.logoUrl;
+        logoUrl = resolveMediaUrl(data.profil.logoUrl, '/logo.png');
       }
     }
   } catch {

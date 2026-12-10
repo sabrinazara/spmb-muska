@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { API_ENDPOINTS } from '@/lib/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '@/lib/api';
 
 function updateFaviconElements(logoUrl: string) {
     if (!logoUrl || typeof document === 'undefined') return;
@@ -35,7 +35,7 @@ export default function DynamicFavicon() {
         try {
             const cachedLogo = localStorage.getItem('website_logo_url');
             if (cachedLogo) {
-                updateFaviconElements(cachedLogo);
+                updateFaviconElements(resolveMediaUrl(cachedLogo));
             }
         } catch {}
 
@@ -45,9 +45,7 @@ export default function DynamicFavicon() {
             .then((data) => {
                 const rawLogo = data?.profil?.logoUrl;
                 if (rawLogo) {
-                    const fullUrl = rawLogo.startsWith('/uploads/')
-                        ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + rawLogo
-                        : rawLogo;
+                    const fullUrl = resolveMediaUrl(rawLogo);
 
                     try {
                         localStorage.setItem('website_logo_url', fullUrl);
@@ -61,9 +59,7 @@ export default function DynamicFavicon() {
         // 3. Listener jika admin mengunggah/mengubah logo di form CMS
         const handleLogoUpdate = (e: CustomEvent<{ url: string }>) => {
             if (e.detail?.url) {
-                const fullUrl = e.detail.url.startsWith('/uploads/')
-                    ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + e.detail.url
-                    : e.detail.url;
+                const fullUrl = resolveMediaUrl(e.detail.url);
                 try {
                     localStorage.setItem('website_logo_url', fullUrl);
                 } catch {}

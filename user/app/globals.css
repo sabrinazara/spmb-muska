@@ -445,3 +445,23 @@ html::-webkit-scrollbar-corner {
     display: grid !important;
   }
 }
+
+/* ========================================================
+   LANDING PAGE BASE SQUARE GRID PATTERN (SOFT & NON-GRADIENT)
+   ======================================================== */
+.bg-landing-grid-pattern {
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M40 0H0V40' fill='none' stroke='%23476b5f' stroke-opacity='0.21' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 40px 40px;
+  background-repeat: repeat;
+}
+
+.dark .bg-landing-grid-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M40 0H0V40' fill='none' stroke='%23769990' stroke-opacity='0.16' stroke-width='1'/%3E%3C/svg%3E");
+}
+
+@media print {
+  .bg-landing-grid-pattern {
+    display: none !important;
+  }
+}

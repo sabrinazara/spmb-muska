@@ -23,7 +23,7 @@ import {
   Image as ImageIcon,
   Phone,
 } from 'lucide-react';
-import { API_ENDPOINTS } from '@/lib/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '@/lib/api';
 import RegistrationClosedModal from './RegistrationClosedModal';
 
 interface LandingHeaderProps {
@@ -232,13 +232,7 @@ export default function LandingHeader({
                   }`}
               >
                 <img
-                  src={
-                    profil?.logoUrl
-                      ? profil.logoUrl.startsWith('/uploads/')
-                        ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + profil.logoUrl
-                        : profil.logoUrl
-                      : '/logo.png'
-                  }
+                  src={resolveMediaUrl(profil?.logoUrl, '/logo.png')}
                   onError={(e) => {
                     e.currentTarget.src = '/logo.svg';
                   }}

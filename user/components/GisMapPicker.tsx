@@ -180,7 +180,7 @@ export default function GisMapPicker({ latitude, longitude, onChange }: GisMapPi
             {/* Header Kontrol Peta */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div>
-                    <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                         <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                         <span>Titik Koordinat Rumah</span>
                     </label>

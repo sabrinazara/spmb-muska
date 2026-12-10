@@ -474,7 +474,7 @@ export default function KipSiswaPage() {
 
                 {/* Tombol Pilihan Input File vs Kamera */}
                 <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
                         Foto Kartu Indonesia Pintar (KIP) *
                     </label>
 

@@ -3,21 +3,41 @@
  * Semua request fetch di frontend WAJIB menggunakan konstanta dari file ini.
  */
 
-// Helper penentu URL API dinamis (Otomatis mendeteksi IP saat diakses dari HP di jaringan LAN/Wi-Fi)
-const resolveApiBase = (): string => {
-    if (process.env.NEXT_PUBLIC_API_URL && process.env.NEXT_PUBLIC_API_URL !== 'http://localhost:3000') {
-        return process.env.NEXT_PUBLIC_API_URL;
-    }
-    if (typeof window !== 'undefined' && window.location.hostname && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-        return `http://${window.location.hostname}:3001`;
-    }
-    return 'http://localhost:3001';
+// Helper penentu URL service dinamis (Otomatis mendeteksi IP LAN saat diakses dari HP walau .env.local memakai localhost)
+const isLoopbackUrl = (url: string): boolean => {
+    return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim());
 };
 
-export const API_BASE_URL = resolveApiBase();
+const resolveServiceUrl = (configuredUrl: string | undefined, defaultPort: number): string => {
+    const configured = configuredUrl?.trim();
+    if (typeof window !== 'undefined' && window.location.hostname) {
+        const host = window.location.hostname;
+        if (host !== 'localhost' && host !== '127.0.0.1' && (!configured || isLoopbackUrl(configured))) {
+            return `${window.location.protocol}//${host}:${defaultPort}`;
+        }
+    }
+    if (configured) {
+        return configured;
+    }
+    return `http://localhost:${defaultPort}`;
+};
 
-export const AI_BASE_URL =
-    process.env.NEXT_PUBLIC_AI_URL || 'http://localhost:8000';
+export const API_BASE_URL = resolveServiceUrl(process.env.NEXT_PUBLIC_API_URL, 3001);
+
+export const AI_BASE_URL = resolveServiceUrl(process.env.NEXT_PUBLIC_AI_URL, 8000);
+
+/**
+ * Normalisasi URL media /uploads/... agar memakai path relatif (lewat Next.js rewrites)
+ * sehingga tetap tampil normal dari localhost maupun IP LAN HP.
+ */
+export function resolveMediaUrl(url: string | null | undefined, fallback: string = '/logo.png'): string {
+    if (!url) return fallback;
+    const localUploadsMatch = url.match(/^https?:\/\/(?:localhost|127\.0\.0\.1):3001(\/uploads\/.*)$/i);
+    if (localUploadsMatch) {
+        return localUploadsMatch[1];
+    }
+    return url;
+}
 
 export const API_ENDPOINTS = {
     // Autentikasi Pengguna

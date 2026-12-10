@@ -16,7 +16,7 @@ import {
 import LandingHeader from '@/components/LandingHeader';
 import LandingFooter from '@/components/LandingFooter';
 import ChatbotRAG from '@/components/ChatbotRAG';
-import { API_ENDPOINTS } from '@/lib/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '@/lib/api';
 
 interface PrestasiItem {
   id: string;
@@ -69,13 +69,7 @@ export default function PrestasiListPage() {
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
 
   const getFullUrl = (url: string | null | undefined, fallback: string = '/banner-spmb.jpg') => {
-    if (!url) return fallback;
-    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) return url;
-    if (url.startsWith('/uploads/')) {
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-      return `${apiBase}${url}`;
-    }
-    return url;
+    return resolveMediaUrl(url, fallback);
   };
 
   useEffect(() => {

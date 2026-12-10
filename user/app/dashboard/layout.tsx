@@ -23,8 +23,10 @@ import {
     Moon,
     PanelLeftClose,
     PanelLeftOpen,
+    Lock,
 } from 'lucide-react';
 import { API_ENDPOINTS } from '@/lib/api';
+import { getDashboardStageGates, type PendaftaranProgressInput } from '@/lib/registration-steps';
 import ChatbotRAG from '@/components/ChatbotRAG';
 
 interface UserSession {
@@ -45,6 +47,8 @@ export default function DashboardLayout({
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [user, setUser] = useState<UserSession | null>(null);
     const [statusPendaftaran, setStatusPendaftaran] = useState<string>('PENDING');
+    const [pendaftaranProgress, setPendaftaranProgress] = useState<PendaftaranProgressInput | null>(null);
+    const [progressLoaded, setProgressLoaded] = useState(false);
 
     // Theme state (Dark / Light mode)
     const [isDark, setIsDark] = useState(false);
@@ -112,22 +116,38 @@ export default function DashboardLayout({
             }
         }, 0);
 
-        fetch(API_ENDPOINTS.PENDAFTARAN.STATUS, {
-            headers: { Authorization: `Bearer ${token}` },
-        })
-            .then(res => res.json())
-            .then(data => {
-                if (data && data.status) {
-                    setStatusPendaftaran(data.status);
-                    if (data.namaLengkap) {
-                        setUser(prev => ({ ...prev, nama: data.namaLengkap }));
-                    }
-                }
+        const loadPendaftaranProgress = () => {
+            fetch(API_ENDPOINTS.PENDAFTARAN.SAYA, {
+                headers: { Authorization: `Bearer ${token}` },
             })
-            .catch(() => { });
+                .then(res => (res.ok ? res.json() : null))
+                .then(data => {
+                    if (data && data.id) {
+                        setPendaftaranProgress(data);
+                        if (data.status) {
+                            setStatusPendaftaran(data.status);
+                        }
+                        if (data.namaLengkap) {
+                            setUser(prev => ({ ...prev, nama: data.namaLengkap }));
+                        }
+                    } else {
+                        setPendaftaranProgress(null);
+                    }
+                })
+                .catch(() => { })
+                .finally(() => {
+                    setProgressLoaded(true);
+                });
+        };
 
-        return () => clearTimeout(uiTimer);
-    }, [router]);
+        loadPendaftaranProgress();
+        window.addEventListener('pendaftaran-updated', loadPendaftaranProgress);
+
+        return () => {
+            clearTimeout(uiTimer);
+            window.removeEventListener('pendaftaran-updated', loadPendaftaranProgress);
+        };
+    }, [router, pathname]);
 
     const toggleTheme = () => {
         const next = !isDark;
@@ -158,6 +178,23 @@ export default function DashboardLayout({
         localStorage.removeItem('access_token');
         localStorage.removeItem('user');
         router.push('/login');
+    };
+
+    const stageGates = getDashboardStageGates(pendaftaranProgress);
+
+    const getLockedReason = (href: string): string | null => {
+        if (href === '/dashboard/upload' && !stageGates.isUploadUnlocked) {
+            return 'Selesaikan seluruh 5 step Data Diri terlebih dahulu.';
+        }
+        if (href === '/dashboard/status' && !stageGates.isStatusUnlocked) {
+            return stageGates.isUploadUnlocked
+                ? `Wajib mengunggah seluruh ${stageGates.totalRequiredDocCount} berkas pada dropdown (kurang: ${stageGates.missingRequiredDocLabels.join(', ')}).`
+                : 'Selesaikan Data Diri dan unggah seluruh 5 berkas wajib terlebih dahulu.';
+        }
+        if (href === '/dashboard/kartu-ujian' && !stageGates.isKartuUjianUnlocked) {
+            return 'Kartu ujian terbuka setelah berkas Terverifikasi (Valid) oleh panitia.';
+        }
+        return null;
     };
 
     const navGroups = [
@@ -352,6 +389,29 @@ export default function DashboardLayout({
                                             {group.items.map((item) => {
                                                 const isActive = pathname === item.href;
                                                 const IconComponent = item.icon;
+                                                const lockReason = getLockedReason(item.href);
+
+                                                if (lockReason) {
+                                                    return (
+                                                        <button
+                                                            key={item.href}
+                                                            type="button"
+                                                            disabled
+                                                            aria-disabled="true"
+                                                            title={`Terkunci: ${lockReason}`}
+                                                            className={`w-full flex items-center gap-3 rounded-xl text-xs font-semibold transition-all cursor-not-allowed opacity-55 ${isCollapsed
+                                                                ? 'lg:justify-center lg:px-0 lg:w-11 lg:h-11 lg:mx-auto px-3 py-2'
+                                                                : 'px-3 py-2'
+                                                                } ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
+                                                        >
+                                                            <IconComponent className="w-4 h-4 shrink-0 text-slate-400" />
+                                                            <span className={`truncate flex-1 text-left ${isCollapsed ? 'lg:hidden block' : 'block'}`}>
+                                                                {item.label}
+                                                            </span>
+                                                            <Lock className={`w-3.5 h-3.5 shrink-0 text-slate-400 ${isCollapsed ? 'lg:hidden block' : 'block'}`} />
+                                                        </button>
+                                                    );
+                                                }
 
                                                 return (
                                                     <Link
@@ -528,7 +588,64 @@ export default function DashboardLayout({
                 {/* Page Content */}
                 <main className="flex-1 p-3 sm:p-6 lg:p-8 min-w-0">
                     <div className="max-w-6xl mx-auto min-w-0">
-                        {children}
+                        {(() => {
+                            const isGatedRoute =
+                                pathname === '/dashboard/upload' ||
+                                pathname === '/dashboard/status' ||
+                                pathname === '/dashboard/kartu-ujian';
+                            const lockMessage = getLockedReason(pathname);
+
+                            if (isGatedRoute && !progressLoaded) {
+                                return (
+                                    <div className="space-y-5 animate-pulse">
+                                        <div className="h-8 w-56 rounded-xl bg-slate-200 dark:bg-slate-800" />
+                                        <div className="h-44 rounded-3xl bg-slate-200 dark:bg-slate-800" />
+                                        <div className="h-64 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+                                    </div>
+                                );
+                            }
+
+                            if (progressLoaded && lockMessage) {
+                                const fallbackTarget =
+                                    pathname === '/dashboard/upload' || !stageGates.isUploadUnlocked
+                                        ? { href: '/dashboard/lengkapi-data', label: 'Lengkapi Formulir Data Diri (Tahap 02)' }
+                                        : pathname === '/dashboard/status' || !stageGates.isStatusUnlocked
+                                            ? { href: '/dashboard/upload', label: 'Unggah Dokumen Persyaratan (Tahap 03)' }
+                                            : { href: '/dashboard/status', label: 'Lihat Status Verifikasi (Tahap 04)' };
+
+                                return (
+                                    <div className="max-w-xl mx-auto my-8 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-xs">
+                                        <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 flex items-center justify-center">
+                                            <Lock className="w-7 h-7 text-amber-600 dark:text-amber-400" />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                                                Tahapan Ini Masih Terkunci
+                                            </h2>
+                                            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                                                {lockMessage} Pengisian dan alur pendaftaran harus dilakukan secara berurutan.
+                                            </p>
+                                        </div>
+                                        <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                                            <Link
+                                                href={fallbackTarget.href}
+                                                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition shadow-sm"
+                                            >
+                                                {fallbackTarget.label}
+                                            </Link>
+                                            <Link
+                                                href="/dashboard"
+                                                className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs sm:text-sm font-semibold transition"
+                                            >
+                                                Kembali ke Dashboard
+                                            </Link>
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            return children;
+                        })()}
                     </div>
                 </main>
             </div>

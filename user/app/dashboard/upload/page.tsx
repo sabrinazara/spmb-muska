@@ -18,8 +18,12 @@ import {
     ChevronDown,
     Check,
     FolderOpen,
+    Lock,
+    ArrowRight,
 } from 'lucide-react';
+import Link from 'next/link';
 import { API_ENDPOINTS, API_BASE_URL } from '@/lib/api';
+import { REQUIRED_DOKUMEN_TYPES } from '@/lib/registration-steps';
 import CameraCaptureModal from '@/components/CameraCaptureModal';
 import { compressImageFile, formatFileSize } from '@/lib/imageCompression';
 
@@ -76,15 +80,24 @@ export default function UploadDokumenPage() {
     const [parsedFields, setParsedFields] = useState<ParsedOcrData>({});
     const [submitting, setSubmitting] = useState(false);
 
-    // Image Modal preview
+    // Image Modal preview & Validation info modal
     const [modalImage, setModalImage] = useState<string | null>(null);
+    const [showFieldErrors, setShowFieldErrors] = useState(false);
+    const [infoModal, setInfoModal] = useState<{
+        title: string;
+        subtitle: string;
+        items: string[];
+        mode: 'FORM_INCOMPLETE' | 'DROPDOWN_INCOMPLETE';
+        nextMissingKey?: string;
+        nextMissingLabel?: string;
+    } | null>(null);
     const [alert, setAlert] = useState<{ type: 'success' | 'warning' | 'error'; text: string } | null>(null);
 
     const fetchData = useCallback(async () => {
         const token = localStorage.getItem('access_token');
         if (!token) {
             router.push('/login');
-            return;
+            return null;
         }
 
         try {
@@ -95,7 +108,9 @@ export default function UploadDokumenPage() {
                 const data = await res.json();
                 if (data) {
                     setStudentNik(data.nik || '');
-                    setDokumenList(data.dokumen || []);
+                    const docs: DokumenItem[] = data.dokumen || [];
+                    setDokumenList(docs);
+                    return docs;
                 }
             }
         } catch (e) {
@@ -103,11 +118,19 @@ export default function UploadDokumenPage() {
         } finally {
             setLoading(false);
         }
+        return null;
     }, [router]);
 
     useEffect(() => {
         const timer = setTimeout(() => {
-            void fetchData();
+            void fetchData().then((docs) => {
+                if (!docs) return;
+                const uploadedSet = new Set(docs.map((d) => d.jenisDokumen));
+                const nextMissing = REQUIRED_DOKUMEN_TYPES.find((item) => !uploadedSet.has(item.key));
+                if (nextMissing) {
+                    setJenisDokumen(nextMissing.key);
+                }
+            });
         }, 0);
         return () => clearTimeout(timer);
     }, [fetchData]);
@@ -229,6 +252,7 @@ export default function UploadDokumenPage() {
         }
 
         setOcrScanned(false);
+        setShowFieldErrors(false);
         setExtractedText('');
         setConfirmedNik('');
         setParsedFields({});
@@ -309,10 +333,48 @@ export default function UploadDokumenPage() {
         }
     };
 
-    const handleSubmitDokumen = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const getMissingFormItems = (): string[] => {
+        const missing: string[] = [];
+        if (!jenisDokumen.trim()) {
+            missing.push('Jenis Dokumen Persyaratan belum dipilih');
+        }
         if (!file) {
-            setAlert({ type: 'error', text: 'Pilih file atau ambil foto gambar terlebih dahulu.' });
+            missing.push('Foto / Scan Dokumen belum dipilih atau diambil');
+            return missing;
+        }
+        if (!ocrScanned) {
+            missing.push('Pemindaian AI OCR & pengisian form data dokumen belum dijalankan (klik "Jalankan Ekstraksi")');
+            return missing;
+        }
+        if (confirmedNik.trim().length !== 16) {
+            missing.push('NIK (wajib 16 digit)');
+        }
+        if (!parsedFields.nama?.trim()) missing.push('Nama Lengkap');
+        if (!parsedFields.tempat_tanggal_lahir?.trim()) missing.push('Tempat / Tgl Lahir');
+        if (!parsedFields.jenis_kelamin?.trim()) missing.push('Jenis Kelamin');
+        if (!parsedFields.alamat?.trim()) missing.push('Alamat Tempat Tinggal');
+        if (!parsedFields.rt_rw?.trim()) missing.push('RT / RW');
+        if (!parsedFields.kel_desa?.trim()) missing.push('Kelurahan / Desa');
+        if (!parsedFields.kecamatan?.trim()) missing.push('Kecamatan');
+        if (!parsedFields.agama?.trim()) missing.push('Agama');
+        if (!parsedFields.pekerjaan?.trim()) missing.push('Pekerjaan / Status');
+        if (!parsedFields.no_kk?.trim()) missing.push('No. Kartu Keluarga (KK)');
+        return missing;
+    };
+
+    const handleSubmitDokumen = async (e?: React.SyntheticEvent) => {
+        e?.preventDefault();
+
+        const missingItems = getMissingFormItems();
+        if (missingItems.length > 0 || !file) {
+            setShowFieldErrors(true);
+            setInfoModal({
+                mode: 'FORM_INCOMPLETE',
+                title: 'Formulir Unggah Belum Lengkap',
+                subtitle:
+                    'Berkas tidak dapat dikirim sebelum seluruh kolom form dan dokumen terisi lengkap. Silakan lengkapi poin berikut:',
+                items: missingItems,
+            });
             return;
         }
 
@@ -341,21 +403,35 @@ export default function UploadDokumenPage() {
             const result = await res.json();
 
             if (res.ok) {
-                setAlert({
-                    type: 'success',
-                    text: result.message || 'Dokumen berhasil diunggah dan disimpan ke database panitia.',
-                });
                 setFile(null);
                 setPreviewUrl(null);
                 setCompressionInfo(null);
                 setCaptureSource('FILE');
                 setOcrScanned(false);
+                setShowFieldErrors(false);
                 setExtractedText('');
                 setConfirmedNik('');
                 setParsedFields({});
                 if (fileInputRef.current) fileInputRef.current.value = '';
                 if (nativeCameraInputRef.current) nativeCameraInputRef.current.value = '';
-                await fetchData();
+                window.dispatchEvent(new Event('pendaftaran-updated'));
+
+                const updatedDocs = await fetchData();
+                const uploadedSet = new Set((updatedDocs || []).map((d) => d.jenisDokumen));
+                const nextMissing = REQUIRED_DOKUMEN_TYPES.find((item) => !uploadedSet.has(item.key));
+
+                if (nextMissing) {
+                    setJenisDokumen(nextMissing.key);
+                    setAlert({
+                        type: 'success',
+                        text: `${result.message || 'Dokumen berhasil disimpan.'} Sisa berkas dropdown wajib berikutnya (${nextMissing.shortLabel}) sudah dipilih otomatis.`,
+                    });
+                } else {
+                    setAlert({
+                        type: 'success',
+                        text: 'Selamat! Seluruh 5 berkas wajib di dropdown telah lengkap diunggah. Anda dapat melanjutkan ke tahap Status Verifikasi.',
+                    });
+                }
             } else {
                 setAlert({
                     type: 'error',
@@ -390,6 +466,17 @@ export default function UploadDokumenPage() {
         );
     }
 
+    const uploadedDocKeys = new Set(dokumenList.map((doc) => doc.jenisDokumen));
+    const missingDropdownDocs = REQUIRED_DOKUMEN_TYPES.filter((item) => !uploadedDocKeys.has(item.key));
+    const uploadedDropdownCount = REQUIRED_DOKUMEN_TYPES.length - missingDropdownDocs.length;
+    const hasAllDropdownDocs = missingDropdownDocs.length === 0;
+
+    const getFieldClass = (isInvalid: boolean, extraClass: string = '') =>
+        `w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none ${showFieldErrors && isInvalid
+                ? 'border-rose-400 dark:border-rose-500 ring-2 ring-rose-500/15'
+                : 'border-slate-300 dark:border-slate-700 focus:border-emerald-500'
+            } ${extraClass}`.trim();
+
     return (
         <div className="space-y-5 sm:space-y-6 font-sans pb-20 sm:pb-12 min-w-0 max-w-full overflow-x-hidden animate-in fade-in duration-300">
             {/* Header Title */}
@@ -410,7 +497,7 @@ export default function UploadDokumenPage() {
                         <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
+                        <div className="text-xs font-bold text-emerald-900 dark:text-emerald-300">
                             Pendaftaran Online 100% Gratis
                         </div>
                         <p className="text-xs text-emerald-800/90 dark:text-emerald-300/80 mt-1 leading-relaxed">
@@ -425,7 +512,7 @@ export default function UploadDokumenPage() {
                         <Info className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold uppercase tracking-wider text-blue-900 dark:text-blue-300">
+                        <div className="text-xs font-bold text-blue-900 dark:text-blue-300">
                             Petunjuk Identitas Calon Siswa (SMP/MTs)
                         </div>
                         <p className="text-xs text-blue-800/90 dark:text-blue-300/80 mt-1 leading-relaxed">
@@ -438,23 +525,21 @@ export default function UploadDokumenPage() {
             {/* Alert Message */}
             {alert && (
                 <div
-                    className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-sm font-medium flex items-start sm:items-center justify-between gap-2.5 border shadow-2xs animate-in fade-in duration-200 ${
-                        alert.type === 'success'
+                    className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-sm font-medium flex items-start sm:items-center justify-between gap-2.5 border shadow-2xs animate-in fade-in duration-200 ${alert.type === 'success'
                             ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
                             : alert.type === 'warning'
                                 ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800'
                                 : 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
-                    }`}
+                        }`}
                 >
                     <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
                         <span
-                            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 ${
-                                alert.type === 'success'
+                            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 ${alert.type === 'success'
                                     ? 'bg-emerald-600 text-white'
                                     : alert.type === 'warning'
                                         ? 'bg-amber-500 text-white'
                                         : 'bg-rose-600 text-white'
-                            }`}
+                                }`}
                         >
                             {alert.type === 'success' ? (
                                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -478,13 +563,77 @@ export default function UploadDokumenPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                         <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Unggah Berkas &amp; Ekstraksi AI OCR</h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">Pilih berkas dari perangkat atau ambil foto langsung menggunakan kamera seluler (otomatis dikompresi maks. 1 MB)</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">Wajib mengisi seluruh berkas pada dropdown ({uploadedDropdownCount}/{REQUIRED_DOKUMEN_TYPES.length}) serta melengkapi semua kolom form sebelum dikirim.</p>
+                    </div>
+                </div>
+
+                {/* CHECKLIST 5 BERKAS WAJIB SESUAI DROPDOWN */}
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                            Checklist Berkas Wajib (Semua Pilihan Dropdown)
+                        </div>
+                        <span
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${hasAllDropdownDocs
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                                }`}
+                        >
+                            {uploadedDropdownCount} / {REQUIRED_DOKUMEN_TYPES.length} Berkas Terunggah
+                        </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                        {REQUIRED_DOKUMEN_TYPES.map((item) => {
+                            const isUploaded = uploadedDocKeys.has(item.key);
+                            const isSelected = jenisDokumen === item.key;
+
+                            return (
+                                <button
+                                    key={item.key}
+                                    type="button"
+                                    onClick={() => setJenisDokumen(item.key)}
+                                    className={`text-left p-2.5 rounded-xl border transition flex items-center gap-2 cursor-pointer ${isSelected
+                                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 ring-2 ring-emerald-500/20'
+                                            : isUploaded
+                                                ? 'bg-white dark:bg-slate-950 border-emerald-200 dark:border-emerald-800/80 hover:border-emerald-400'
+                                                : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-amber-400'
+                                        }`}
+                                >
+                                    <span
+                                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${isUploaded
+                                                ? 'bg-emerald-600 text-white'
+                                                : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                                            }`}
+                                    >
+                                        {isUploaded ? (
+                                            <Check className="w-3 h-3 stroke-[3]" />
+                                        ) : (
+                                            <AlertCircle className="w-3 h-3" />
+                                        )}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
+                                            {item.shortLabel}
+                                        </div>
+                                        <div
+                                            className={`text-[10px] font-semibold ${isUploaded
+                                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                                    : 'text-amber-700 dark:text-amber-400'
+                                                }`}
+                                        >
+                                            {isUploaded ? 'Sudah Diunggah' : 'Belum Diunggah'}
+                                        </div>
+                                    </div>
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
                     <div className="lg:col-span-5 min-w-0">
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                             Jenis Dokumen Persyaratan *
                         </label>
                         <div className="relative">
@@ -493,18 +642,21 @@ export default function UploadDokumenPage() {
                                 onChange={(e) => setJenisDokumen(e.target.value)}
                                 className="w-full px-3.5 sm:px-4 py-3 sm:py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium text-slate-900 dark:text-white appearance-none truncate focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition"
                             >
-                                <option value="KK">Kartu Keluarga (KK) - Utama Verifikasi NIK</option>
-                                <option value="KIA_KARTU_PELAJAR">Kartu Pelajar SMP / KIA (Kartu Identitas Anak)</option>
-                                <option value="SKL_IJAZAH">Surat Keterangan Lulus (SKL) / Ijazah SMP</option>
-                                <option value="PAS_FOTO">Pas Foto Resmi Calon Siswa (3x4)</option>
-                                <option value="AKTA">Akta Kelahiran Siswa</option>
+                                {REQUIRED_DOKUMEN_TYPES.map((item) => {
+                                    const done = uploadedDocKeys.has(item.key);
+                                    return (
+                                        <option key={item.key} value={item.key}>
+                                            {done ? `✓ ${item.label}` : item.label}
+                                        </option>
+                                    );
+                                })}
                             </select>
                             <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>
                     </div>
 
                     <div className="lg:col-span-7 min-w-0">
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                             Pilih Foto / Scan Dokumen *
                         </label>
 
@@ -645,7 +797,7 @@ export default function UploadDokumenPage() {
                         </div>
 
                         {/* FULL STRUCTURED OCR RESULT / VERIFICATION */}
-                        {ocrScanned ? (
+                        {ocrScanned && (
                             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in duration-200">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                     <div className="min-w-0">
@@ -670,15 +822,16 @@ export default function UploadDokumenPage() {
                                     {/* NIK */}
                                     <div className="sm:col-span-2 lg:col-span-1 min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            NIK (16 Digit)
+                                            NIK (16 Digit) *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             maxLength={16}
                                             value={confirmedNik}
                                             onChange={(e) => handleParsedFieldChange('nik', e.target.value)}
                                             placeholder="16 Digit NIK"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-sm sm:text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            className={getFieldClass(confirmedNik.trim().length !== 16, 'font-mono font-bold')}
                                         />
                                         <div className="text-[10px] text-slate-500 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                                             <span>Akun: {studentNik || '-'}</span>
@@ -687,7 +840,7 @@ export default function UploadDokumenPage() {
                                                     <Check className="w-3 h-3" /> Cocok
                                                 </span>
                                             ) : (
-                                                <span className="text-amber-600 font-semibold">(Pastikan NIK sesuai)</span>
+                                                <span className="text-amber-600 font-semibold">(Wajib 16 digit)</span>
                                             )}
                                         </div>
                                     </div>
@@ -695,140 +848,150 @@ export default function UploadDokumenPage() {
                                     {/* Nama */}
                                     <div className="min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Nama Lengkap
+                                            Nama Lengkap *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             value={parsedFields.nama || ''}
                                             onChange={(e) => handleParsedFieldChange('nama', e.target.value)}
                                             placeholder="Nama lengkap di berkas"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 font-medium"
+                                            className={getFieldClass(!parsedFields.nama?.trim(), 'font-medium')}
                                         />
                                     </div>
 
                                     {/* Tempat / Tgl Lahir */}
                                     <div className="min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Tempat / Tgl Lahir
+                                            Tempat / Tgl Lahir *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             value={parsedFields.tempat_tanggal_lahir || ''}
                                             onChange={(e) => handleParsedFieldChange('tempat_tanggal_lahir', e.target.value)}
                                             placeholder="Contoh: Lampung, 15-05-2010"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            className={getFieldClass(!parsedFields.tempat_tanggal_lahir?.trim())}
                                         />
                                     </div>
 
                                     {/* Jenis Kelamin */}
                                     <div className="min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Jenis Kelamin
+                                            Jenis Kelamin *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             value={parsedFields.jenis_kelamin || ''}
                                             onChange={(e) => handleParsedFieldChange('jenis_kelamin', e.target.value)}
                                             placeholder="Laki-laki / Perempuan"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            className={getFieldClass(!parsedFields.jenis_kelamin?.trim())}
                                         />
                                     </div>
 
                                     {/* Alamat */}
                                     <div className="sm:col-span-2 min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Alamat Tempat Tinggal
+                                            Alamat Tempat Tinggal *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             value={parsedFields.alamat || ''}
                                             onChange={(e) => handleParsedFieldChange('alamat', e.target.value)}
                                             placeholder="Jalan/Dusun"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            className={getFieldClass(!parsedFields.alamat?.trim())}
                                         />
                                     </div>
 
                                     {/* RT / RW */}
                                     <div className="min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            RT / RW
+                                            RT / RW *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             value={parsedFields.rt_rw || ''}
                                             onChange={(e) => handleParsedFieldChange('rt_rw', e.target.value)}
                                             placeholder="001/002"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            className={getFieldClass(!parsedFields.rt_rw?.trim())}
                                         />
                                     </div>
 
                                     {/* Kelurahan / Desa */}
                                     <div className="min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Kelurahan / Desa
+                                            Kelurahan / Desa *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             value={parsedFields.kel_desa || ''}
                                             onChange={(e) => handleParsedFieldChange('kel_desa', e.target.value)}
                                             placeholder="Nama Desa"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            className={getFieldClass(!parsedFields.kel_desa?.trim())}
                                         />
                                     </div>
 
                                     {/* Kecamatan */}
                                     <div className="min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Kecamatan
+                                            Kecamatan *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             value={parsedFields.kecamatan || ''}
                                             onChange={(e) => handleParsedFieldChange('kecamatan', e.target.value)}
                                             placeholder="Nama Kecamatan"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            className={getFieldClass(!parsedFields.kecamatan?.trim())}
                                         />
                                     </div>
 
                                     {/* Agama */}
                                     <div className="min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Agama
+                                            Agama *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             value={parsedFields.agama || ''}
                                             onChange={(e) => handleParsedFieldChange('agama', e.target.value)}
                                             placeholder="Islam / Kristen / dll"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            className={getFieldClass(!parsedFields.agama?.trim())}
                                         />
                                     </div>
 
                                     {/* Pekerjaan */}
                                     <div className="min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Pekerjaan / Status
+                                            Pekerjaan / Status *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             value={parsedFields.pekerjaan || ''}
                                             onChange={(e) => handleParsedFieldChange('pekerjaan', e.target.value)}
                                             placeholder="Pelajar / Mahasiswa"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            className={getFieldClass(!parsedFields.pekerjaan?.trim())}
                                         />
                                     </div>
 
                                     {/* No KK */}
                                     <div className="min-w-0">
                                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            No. Kartu Keluarga (KK)
+                                            No. Kartu Keluarga (KK) *
                                         </label>
                                         <input
                                             type="text"
+                                            required
                                             value={parsedFields.no_kk || ''}
                                             onChange={(e) => handleParsedFieldChange('no_kk', e.target.value)}
                                             placeholder="16 Digit No KK"
-                                            className="w-full px-3 py-2.5 sm:py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-sm sm:text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                            className={getFieldClass(!parsedFields.no_kk?.trim(), 'font-mono')}
                                         />
                                     </div>
                                 </div>
@@ -845,52 +1008,35 @@ export default function UploadDokumenPage() {
                                         className="mt-2 w-full p-2.5 bg-white dark:bg-slate-950 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
                                     />
                                 </details>
-
-                                <div className="pt-2 flex justify-end">
-                                    <button
-                                        type="button"
-                                        onClick={handleSubmitDokumen}
-                                        disabled={submitting}
-                                        className="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-                                    >
-                                        {submitting ? (
-                                            <>
-                                                <Loader2 className="w-4 h-4 animate-spin text-white" />
-                                                <span>Menyimpan Dokumen & Data Ekstraksi...</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <CheckCircle2 className="w-4 h-4 text-amber-300" />
-                                                <span>Konfirmasi & Simpan Berkas</span>
-                                            </>
-                                        )}
-                                    </button>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="pt-2 flex justify-end">
-                                <button
-                                    type="button"
-                                    onClick={handleSubmitDokumen}
-                                    disabled={submitting}
-                                    className="w-full sm:w-auto px-5 py-2.5 bg-slate-700 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm rounded-xl transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-                                >
-                                    {submitting ? (
-                                        <>
-                                            <Loader2 className="w-4 h-4 animate-spin text-white" />
-                                            <span>Menyimpan...</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <UploadCloud className="w-4 h-4" />
-                                            <span>Langsung Simpan Tanpa OCR</span>
-                                        </>
-                                    )}
-                                </button>
                             </div>
                         )}
                     </div>
                 )}
+
+                {/* TOMBOL KIRIM FORMULIR (Selalu tersedia agar validasi modal berjalan bila ada kolom belum diisi) */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Pastikan foto dokumen dan seluruh kolom identitas bertanda (*) sudah terisi sebelum mengirim.
+                    </p>
+                    <button
+                        type="button"
+                        onClick={handleSubmitDokumen}
+                        disabled={submitting || compressing || scanningOcr}
+                        className="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                    >
+                        {submitting ? (
+                            <>
+                                <Loader2 className="w-4 h-4 animate-spin text-white" />
+                                <span>Menyimpan Dokumen &amp; Data Ekstraksi...</span>
+                            </>
+                        ) : (
+                            <>
+                                <CheckCircle2 className="w-4 h-4 text-white" />
+                                <span>Konfirmasi &amp; Simpan Berkas</span>
+                            </>
+                        )}
+                    </button>
+                </div>
             </div>
 
             {/* TABEL / KARTU DOKUMEN YANG TELAH DIUNGGAH */}
@@ -901,7 +1047,8 @@ export default function UploadDokumenPage() {
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">Berkas yang diunggah akan diverifikasi secara teliti oleh panitia SPMB</p>
                     </div>
                     <button
-                        onClick={fetchData}
+                        type="button"
+                        onClick={() => void fetchData()}
                         className="p-2 text-slate-500 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-900 rounded-xl transition cursor-pointer shrink-0"
                         title="Segarkan data"
                     >
@@ -1023,7 +1170,7 @@ export default function UploadDokumenPage() {
                             <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full text-left text-sm">
                                     <thead>
-                                        <tr className="border-b border-slate-100 dark:border-slate-800 text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                                        <tr className="border-b border-slate-100 dark:border-slate-800 text-xs font-semibold text-slate-400 dark:text-slate-500">
                                             <th className="pb-3">Jenis Dokumen</th>
                                             <th className="pb-3">Waktu Unggah</th>
                                             <th className="pb-3">Hasil AI OCR</th>
@@ -1065,6 +1212,152 @@ export default function UploadDokumenPage() {
                     );
                 })()}
             </div>
+
+            {/* LANJUT TAHAP STATUS VERIFIKASI (TERKUNCI HINGGA SEMUA 5 BERKAS DROPDOWN DIUNGGAH) */}
+            <div className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1 min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        {hasAllDropdownDocs ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : (
+                            <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+                        )}
+                        <span>
+                            {hasAllDropdownDocs
+                                ? 'Seluruh 5 Berkas Wajib Sudah Lengkap!'
+                                : `Lengkapi Semua Berkas Dropdown (${uploadedDropdownCount}/${REQUIRED_DOKUMEN_TYPES.length})`}
+                        </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        {hasAllDropdownDocs
+                            ? 'Tahap Unggah Berkas selesai. Silakan lanjutkan ke halaman Status Verifikasi untuk memantau pemeriksaan panitia.'
+                            : `Masih kurang: ${missingDropdownDocs.map((d) => d.shortLabel).join(', ')}.`}
+                    </p>
+                </div>
+
+                {hasAllDropdownDocs ? (
+                    <Link
+                        href="/dashboard/status"
+                        className="w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition shadow-md shrink-0"
+                    >
+                        <span>Lanjut ke Status Verifikasi</span>
+                        <ArrowRight className="w-4 h-4" />
+                    </Link>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setInfoModal({
+                                mode: 'DROPDOWN_INCOMPLETE',
+                                title: 'Seluruh Berkas Dropdown Wajib Dilengkapi',
+                                subtitle: `Anda baru mengunggah ${uploadedDropdownCount} dari ${REQUIRED_DOKUMEN_TYPES.length} jenis berkas wajib yang tersedia pada dropdown. Lengkapi berkas berikut sebelum lanjut:`,
+                                items: missingDropdownDocs.map((d) => d.label),
+                                nextMissingKey: missingDropdownDocs[0]?.key,
+                                nextMissingLabel: missingDropdownDocs[0]?.shortLabel,
+                            })
+                        }
+                        className="w-full sm:w-auto px-5 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
+                    >
+                        <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                        <span>Lanjut ke Status Verifikasi</span>
+                    </button>
+                )}
+            </div>
+
+            {/* MODAL INFORMASI KELENGKAPAN FORM & BERKAS DROPDOWN */}
+            {infoModal && (
+                <div
+                    onClick={() => setInfoModal(null)}
+                    className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white dark:bg-slate-950 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90dvh] overflow-y-auto"
+                    >
+                        <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                                    <AlertCircle className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                                        {infoModal.title}
+                                    </h3>
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                        Informasi Persyaratan Pengiriman Berkas
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setInfoModal(null)}
+                                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900 cursor-pointer"
+                                aria-label="Tutup Modal"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            {infoModal.subtitle}
+                        </p>
+
+                        <ul className="space-y-2 p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/70 text-xs text-rose-900 dark:text-rose-200">
+                            {infoModal.items.map((item, idx) => (
+                                <li key={idx} className="flex items-start gap-2">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-600 dark:bg-rose-400 mt-1.5 shrink-0" />
+                                    <span className="font-semibold leading-relaxed">{item}</span>
+                                </li>
+                            ))}
+                        </ul>
+
+                        {!hasAllDropdownDocs && infoModal.mode === 'FORM_INCOMPLETE' && (
+                            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+                                <strong>Catatan Wajib:</strong> Seluruh {REQUIRED_DOKUMEN_TYPES.length} jenis dokumen pada dropdown wajib diunggah satu per satu (progres saat ini: {uploadedDropdownCount}/{REQUIRED_DOKUMEN_TYPES.length}).
+                            </div>
+                        )}
+
+                        <div className="pt-2 flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5">
+                            <button
+                                type="button"
+                                onClick={() => setInfoModal(null)}
+                                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-bold transition cursor-pointer"
+                            >
+                                Tutup &amp; Lengkapi Form
+                            </button>
+
+                            {infoModal.mode === 'FORM_INCOMPLETE' && file && !ocrScanned && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setInfoModal(null);
+                                        void handleRunOcr();
+                                    }}
+                                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5"
+                                >
+                                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                                    <span>Jalankan Ekstraksi OCR</span>
+                                </button>
+                            )}
+
+                            {infoModal.mode === 'DROPDOWN_INCOMPLETE' && infoModal.nextMissingKey && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setJenisDokumen(infoModal.nextMissingKey!);
+                                        setInfoModal(null);
+                                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                                    }}
+                                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5"
+                                >
+                                    <span>Pilih: {infoModal.nextMissingLabel}</span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* PREVIEW MODAL IMAGE */}
             {modalImage && (

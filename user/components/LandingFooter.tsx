@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { motion, type Variants } from 'framer-motion';
 import { MapPin, Mail, Phone, MessageCircle } from 'lucide-react';
+import { resolveMediaUrl } from '@/lib/api';
 
 interface LandingFooterProps {
   profil?: any;
@@ -18,11 +19,7 @@ const fadeInUp: Variants = {
 };
 
 export default function LandingFooter({ profil = {} }: LandingFooterProps) {
-  const logoSrc = profil?.logoUrl
-    ? (profil.logoUrl.startsWith('/uploads/')
-      ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + profil.logoUrl
-      : profil.logoUrl)
-    : '/logo.png';
+  const logoSrc = resolveMediaUrl(profil?.logoUrl, '/logo.png');
 
   const waRaw = profil?.whatsappResmi || profil?.teleponResmi || '081377653555';
   const waClean = waRaw.replace(/\D/g, '').replace(/^0/, '62');
@@ -35,7 +32,7 @@ export default function LandingFooter({ profil = {} }: LandingFooterProps) {
       whileInView="visible"
       viewport={{ once: true, amount: 0.1 }}
       variants={fadeInUp}
-      className="bg-slate-950 text-slate-300 border-t border-slate-800 pt-16 pb-6 overflow-hidden"
+      className="relative z-10 bg-slate-950 text-slate-300 border-t border-slate-800 pt-16 pb-6 overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">

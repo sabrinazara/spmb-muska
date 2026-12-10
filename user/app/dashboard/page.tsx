@@ -19,9 +19,11 @@ import {
     ChevronRight,
     Check,
     FileCheck,
+    Lock,
 } from 'lucide-react';
 import { API_ENDPOINTS } from '@/lib/api';
 import { CBT_API_ENDPOINTS, CbtAssessmentData } from '@/lib/cbt-api';
+import { getDashboardStageGates, type BiodataFields } from '@/lib/registration-steps';
 import DashboardHeroLottie from '@/components/DashboardHeroLottie';
 import CbtResultCard from '@/components/CbtResultCard';
 
@@ -34,7 +36,7 @@ interface DokumenItem {
     hasiltEkstraksi?: string;
 }
 
-interface PendaftaranData {
+interface PendaftaranData extends BiodataFields {
     id: string;
     userId: string;
     nomorPendaftaran?: string;
@@ -117,17 +119,26 @@ export default function DashboardBeranda() {
         return (code && map[code]) || code || '-';
     };
 
-    // Calculate Registration Progress
-    const isBiodataComplete = Boolean(pendaftaran?.namaLengkap && pendaftaran?.sekolahAsal);
-    const hasUploadedDocs = Boolean(pendaftaran?.dokumen && pendaftaran.dokumen.length > 0);
-    const isVerified = pendaftaran?.status === 'VALID';
-    const isExamReady = isVerified && Boolean(pendaftaran?.jadwalUjian);
+    // Calculate sequential Registration Progress & Locking Gates
+    const {
+        isBiodataComplete,
+        completedBiodataSteps,
+        hasUploadedDocs,
+        uploadedRequiredDocCount,
+        totalRequiredDocCount,
+        missingRequiredDocLabels,
+        isVerified,
+        isExamReady,
+        isUploadUnlocked,
+        isStatusUnlocked,
+        isKartuUjianUnlocked,
+    } = getDashboardStageGates(pendaftaran);
 
     let progressPercentage = 20; // Step 1 is always completed upon account creation
     if (isBiodataComplete) progressPercentage += 20;
     if (hasUploadedDocs) progressPercentage += 20;
-    if (isVerified) progressPercentage += 20;
-    if (isExamReady) progressPercentage += 20;
+    if (isStatusUnlocked && isVerified) progressPercentage += 20;
+    if (isStatusUnlocked && isExamReady) progressPercentage += 20;
 
     // SKELETON LOADING
     if (loading) {
@@ -166,13 +177,25 @@ export default function DashboardBeranda() {
                             <Edit3 className="w-4 h-4 text-slate-950" />
                             <span>{isBiodataComplete ? 'Lihat / Ubah Data' : 'Lengkapi Formulir Biodata'}</span>
                         </Link>
-                        <Link
-                            href="/dashboard/upload"
-                            className="px-4 py-2.5 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white font-semibold text-xs sm:text-sm rounded-xl backdrop-blur-xs border border-white/20 transition inline-flex items-center gap-2 cursor-pointer"
-                        >
-                            <UploadCloud className="w-4 h-4" />
-                            <span>Upload Dokumen Persyaratan</span>
-                        </Link>
+                        {isUploadUnlocked ? (
+                            <Link
+                                href="/dashboard/upload"
+                                className="px-4 py-2.5 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white font-semibold text-xs sm:text-sm rounded-xl backdrop-blur-xs border border-white/20 transition inline-flex items-center gap-2 cursor-pointer"
+                            >
+                                <UploadCloud className="w-4 h-4" />
+                                <span>Upload Dokumen Persyaratan</span>
+                            </Link>
+                        ) : (
+                            <button
+                                type="button"
+                                disabled
+                                title="Selesaikan seluruh 5 step formulir biodata terlebih dahulu"
+                                className="px-4 py-2.5 bg-white/10 text-white/60 font-semibold text-xs sm:text-sm rounded-xl border border-white/15 inline-flex items-center gap-2 cursor-not-allowed opacity-70"
+                            >
+                                <Lock className="w-4 h-4" />
+                                <span>Upload Dokumen (Terkunci)</span>
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -186,7 +209,7 @@ export default function DashboardBeranda() {
             <div className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div>
-                        <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                        <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                             <span>Alur & Progres Pendaftaran Calon Siswa</span>
                             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                                 {progressPercentage}% Selesai
@@ -256,8 +279,10 @@ export default function DashboardBeranda() {
                             </div>
                             <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
                                 {isBiodataComplete
-                                    ? 'Biodata diri, orang tua, dan jurusan telah terisi.'
-                                    : 'Isi biodata, ukuran seragam, dan pilihan jurusan.'}
+                                    ? 'Seluruh 5 step biodata diri, orang tua, dan jurusan telah lengkap.'
+                                    : completedBiodataSteps > 0
+                                    ? `Progres biodata: ${completedBiodataSteps}/5 step terisi. Selesaikan semua step secara berurutan.`
+                                    : 'Isi biodata lengkap (Step 1-5) untuk membuka tahap unggah berkas.'}
                             </p>
                         </div>
                         <div className={`text-[10px] font-bold inline-flex items-center gap-1 ${
@@ -268,122 +293,197 @@ export default function DashboardBeranda() {
                     </Link>
 
                     {/* Step 3: Unggah Berkas & OCR */}
-                    <Link
-                        href="/dashboard/upload"
-                        className={`p-4 rounded-xl border flex flex-col justify-between space-y-3 transition group cursor-pointer ${
-                            hasUploadedDocs
-                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/80 hover:border-emerald-400'
-                                : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-                        }`}
-                    >
-                        <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                                <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wide ${
-                                    hasUploadedDocs ? 'bg-emerald-600 text-white' : 'bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-                                }`}>
-                                    Tahap 03
-                                </span>
-                                <UploadCloud className={`w-4 h-4 ${hasUploadedDocs ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
+                    {isUploadUnlocked ? (
+                        <Link
+                            href="/dashboard/upload"
+                            className={`p-4 rounded-xl border flex flex-col justify-between space-y-3 transition group cursor-pointer ${
+                                hasUploadedDocs
+                                    ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/80 hover:border-emerald-400'
+                                    : 'bg-amber-50/80 dark:bg-amber-950/20 border-amber-300 dark:border-amber-700/80 hover:border-amber-400'
+                            }`}
+                        >
+                            <div className="space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wide ${
+                                        hasUploadedDocs ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'
+                                    }`}>
+                                        Tahap 03
+                                    </span>
+                                    {hasUploadedDocs ? (
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                    ) : (
+                                        <UploadCloud className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                                    )}
+                                </div>
+                                <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">
+                                    Unggah Berkas & OCR
+                                </div>
+                                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                                    {hasUploadedDocs
+                                        ? `Seluruh ${totalRequiredDocCount} berkas wajib telah diunggah.`
+                                        : `Wajib unggah semua berkas dropdown (${uploadedRequiredDocCount}/${totalRequiredDocCount}): ${missingRequiredDocLabels.slice(0, 2).join(', ')}${missingRequiredDocLabels.length > 2 ? ', dll.' : ''}`}
+                                </p>
                             </div>
-                            <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">
-                                Unggah Berkas & OCR
+                            <div className={`text-[10px] font-bold inline-flex items-center gap-1 ${
+                                hasUploadedDocs ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
+                            }`}>
+                                <span>{hasUploadedDocs ? 'Lengkap (Lihat Dokumen) →' : `Unggah (${uploadedRequiredDocCount}/${totalRequiredDocCount}) →`}</span>
                             </div>
-                            <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                                {hasUploadedDocs
-                                    ? `${pendaftaran?.dokumen?.length} dokumen berhasil diunggah.`
-                                    : 'Upload foto KK, SKL, atau KIA untuk scan AI OCR.'}
-                            </p>
+                        </Link>
+                    ) : (
+                        <div
+                            aria-disabled="true"
+                            title="Terkunci: Selesaikan Tahap 02 (Kelengkapan Biodata 1-5) terlebih dahulu"
+                            className="p-4 rounded-xl border bg-slate-100/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 opacity-65 cursor-not-allowed select-none flex flex-col justify-between space-y-3"
+                        >
+                            <div className="space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wide bg-slate-300 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                        Tahap 03
+                                    </span>
+                                    <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+                                </div>
+                                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                    Unggah Berkas & OCR
+                                </div>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-500 leading-relaxed">
+                                    Terbuka setelah seluruh 5 step formulir biodata pada Tahap 02 lengkap.
+                                </p>
+                            </div>
+                            <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 inline-flex items-center gap-1">
+                                <Lock className="w-3 h-3" />
+                                <span>Terkunci • Selesaikan Tahap 02</span>
+                            </div>
                         </div>
-                        <div className={`text-[10px] font-bold inline-flex items-center gap-1 ${
-                            hasUploadedDocs ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'
-                        }`}>
-                            <span>{hasUploadedDocs ? 'Lihat Dokumen →' : 'Unggah Sekarang →'}</span>
-                        </div>
-                    </Link>
+                    )}
 
                     {/* Step 4: Validasi Berkas Panitia */}
-                    <Link
-                        href="/dashboard/status"
-                        className={`p-4 rounded-xl border flex flex-col justify-between space-y-3 transition group cursor-pointer ${
-                            pendaftaran?.status === 'VALID'
-                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/80 hover:border-emerald-400'
-                                : pendaftaran?.status === 'INVALID'
-                                ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/80 hover:border-rose-400'
-                                : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-                        }`}
-                    >
-                        <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                                <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wide ${
-                                    pendaftaran?.status === 'VALID'
-                                        ? 'bg-emerald-600 text-white'
-                                        : pendaftaran?.status === 'INVALID'
-                                        ? 'bg-rose-600 text-white'
-                                        : 'bg-amber-500 text-white'
-                                }`}>
-                                    Tahap 04
-                                </span>
-                                {pendaftaran?.status === 'VALID' ? (
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                                ) : (
-                                    <Clock className="w-4 h-4 text-amber-500" />
-                                )}
-                            </div>
-                            <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">
-                                Verifikasi Panitia
-                            </div>
-                            <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                                {pendaftaran?.status === 'VALID'
-                                    ? 'Seluruh berkas terverifikasi valid oleh panitia.'
+                    {isStatusUnlocked ? (
+                        <Link
+                            href="/dashboard/status"
+                            className={`p-4 rounded-xl border flex flex-col justify-between space-y-3 transition group cursor-pointer ${
+                                pendaftaran?.status === 'VALID'
+                                    ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/80 hover:border-emerald-400'
                                     : pendaftaran?.status === 'INVALID'
-                                    ? 'Perlu perbaikan berkas pendaftaran.'
-                                    : 'Sedang diperiksa oleh tim panitia SPMB.'}
-                            </p>
+                                    ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/80 hover:border-rose-400'
+                                    : 'bg-amber-50/80 dark:bg-amber-950/20 border-amber-300 dark:border-amber-700/80 hover:border-amber-400'
+                            }`}
+                        >
+                            <div className="space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wide ${
+                                        pendaftaran?.status === 'VALID'
+                                            ? 'bg-emerald-600 text-white'
+                                            : pendaftaran?.status === 'INVALID'
+                                            ? 'bg-rose-600 text-white'
+                                            : 'bg-amber-500 text-white'
+                                    }`}>
+                                        Tahap 04
+                                    </span>
+                                    {pendaftaran?.status === 'VALID' ? (
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                    ) : (
+                                        <Clock className="w-4 h-4 text-amber-500" />
+                                    )}
+                                </div>
+                                <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">
+                                    Verifikasi Panitia
+                                </div>
+                                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                                    {pendaftaran?.status === 'VALID'
+                                        ? 'Seluruh berkas terverifikasi valid oleh panitia.'
+                                        : pendaftaran?.status === 'INVALID'
+                                        ? 'Perlu perbaikan berkas pendaftaran.'
+                                        : 'Sedang diperiksa oleh tim panitia SPMB.'}
+                                </p>
+                            </div>
+                            <div className={`text-[10px] font-bold inline-flex items-center gap-1 ${
+                                pendaftaran?.status === 'VALID'
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : pendaftaran?.status === 'INVALID'
+                                    ? 'text-rose-700 dark:text-rose-400'
+                                    : 'text-amber-700 dark:text-amber-400'
+                            }`}>
+                                <span>Cek Status →</span>
+                            </div>
+                        </Link>
+                    ) : (
+                        <div
+                            aria-disabled="true"
+                            title="Terkunci: Unggah minimal 1 dokumen di Tahap 03 terlebih dahulu"
+                            className="p-4 rounded-xl border bg-slate-100/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 opacity-65 cursor-not-allowed select-none flex flex-col justify-between space-y-3"
+                        >
+                            <div className="space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wide bg-slate-300 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                        Tahap 04
+                                    </span>
+                                    <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+                                </div>
+                                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                    Verifikasi Panitia
+                                </div>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-500 leading-relaxed">
+                                    Terbuka setelah seluruh {totalRequiredDocCount} jenis berkas pada Tahap 03 selesai diunggah.
+                                </p>
+                            </div>
+                            <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 inline-flex items-center gap-1">
+                                <Lock className="w-3 h-3" />
+                                <span>Terkunci • Selesaikan Tahap 03</span>
+                            </div>
                         </div>
-                        <div className={`text-[10px] font-bold inline-flex items-center gap-1 ${
-                            pendaftaran?.status === 'VALID'
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : pendaftaran?.status === 'INVALID'
-                                ? 'text-rose-700 dark:text-rose-400'
-                                : 'text-amber-700 dark:text-amber-400'
-                        }`}>
-                            <span>Cek Status →</span>
-                        </div>
-                    </Link>
+                    )}
 
                     {/* Step 5: Kartu Ujian & Kelulusan */}
-                    <Link
-                        href={isVerified ? '/dashboard/kartu-ujian' : '/dashboard/status'}
-                        className={`p-4 rounded-xl border flex flex-col justify-between space-y-3 transition group cursor-pointer ${
-                            isVerified
-                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/80 hover:border-emerald-400'
-                                : 'bg-slate-50/60 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-400'
-                        }`}
-                    >
-                        <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                                <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wide ${
-                                    isVerified ? 'bg-emerald-600 text-white' : 'bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
-                                }`}>
-                                    Tahap 05
-                                </span>
-                                <CreditCard className={`w-4 h-4 ${isVerified ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
+                    {isKartuUjianUnlocked ? (
+                        <Link
+                            href="/dashboard/kartu-ujian"
+                            className="p-4 rounded-xl border flex flex-col justify-between space-y-3 transition group cursor-pointer bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/80 hover:border-emerald-400"
+                        >
+                            <div className="space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wide bg-emerald-600 text-white">
+                                        Tahap 05
+                                    </span>
+                                    <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                </div>
+                                <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">
+                                    Kartu Ujian CBT
+                                </div>
+                                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                                    Kartu peserta siap diunduh & dicetak.
+                                </p>
                             </div>
-                            <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">
-                                Kartu Ujian CBT
+                            <div className="text-[10px] font-bold inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                                <span>Unduh Kartu →</span>
                             </div>
-                            <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                                {isVerified
-                                    ? 'Kartu peserta siap diunduh & dicetak.'
-                                    : 'Terbuka otomatis setelah berkas dinyatakan VALID.'}
-                            </p>
+                        </Link>
+                    ) : (
+                        <div
+                            aria-disabled="true"
+                            title="Terkunci: Berkas harus berstatus Terverifikasi (Valid) oleh panitia"
+                            className="p-4 rounded-xl border bg-slate-100/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 opacity-65 cursor-not-allowed select-none flex flex-col justify-between space-y-3"
+                        >
+                            <div className="space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wide bg-slate-300 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                        Tahap 05
+                                    </span>
+                                    <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+                                </div>
+                                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                    Kartu Ujian CBT
+                                </div>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-500 leading-relaxed">
+                                    Terbuka otomatis setelah Tahap 04 dinyatakan VALID oleh panitia.
+                                </p>
+                            </div>
+                            <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 inline-flex items-center gap-1">
+                                <Lock className="w-3 h-3" />
+                                <span>Terkunci • Selesaikan Tahap 04</span>
+                            </div>
                         </div>
-                        <div className={`text-[10px] font-bold inline-flex items-center gap-1 ${
-                            isVerified ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400'
-                        }`}>
-                            <span>{isVerified ? 'Unduh Kartu →' : 'Menunggu Validasi'}</span>
-                        </div>
-                    </Link>
+                    )}
                 </div>
             </div>
 
@@ -431,7 +531,7 @@ export default function DashboardBeranda() {
                         {pendaftaran ? (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-6 text-sm">
                                 <div>
-                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500">
                                         Nomor Registrasi
                                     </span>
                                     <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
@@ -439,7 +539,7 @@ export default function DashboardBeranda() {
                                     </span>
                                 </div>
                                 <div>
-                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500">
                                         Nama Lengkap
                                     </span>
                                     <span className="font-medium text-slate-900 dark:text-slate-100">
@@ -447,7 +547,7 @@ export default function DashboardBeranda() {
                                     </span>
                                 </div>
                                 <div>
-                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500">
                                         NISN (Nomor Induk Siswa Nasional)
                                     </span>
                                     <span className="font-mono font-medium text-slate-900 dark:text-slate-100">
@@ -455,7 +555,7 @@ export default function DashboardBeranda() {
                                     </span>
                                 </div>
                                 <div>
-                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500">
                                         NIK (KK / KIA)
                                     </span>
                                     <span className="font-mono font-medium text-slate-900 dark:text-slate-100">
@@ -463,7 +563,7 @@ export default function DashboardBeranda() {
                                     </span>
                                 </div>
                                 <div>
-                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500">
                                         Sekolah Asal (SMP/MTs)
                                     </span>
                                     <span className="font-medium text-slate-900 dark:text-slate-100">
@@ -471,7 +571,7 @@ export default function DashboardBeranda() {
                                     </span>
                                 </div>
                                 <div>
-                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500 ">
                                         Pilihan Program Keahlian
                                     </span>
                                     <span className="font-semibold text-emerald-700 dark:text-emerald-400">
@@ -505,12 +605,24 @@ export default function DashboardBeranda() {
                                     Berkas digital yang telah diunggah untuk verifikasi
                                 </p>
                             </div>
-                            <Link
-                                href="/dashboard/upload"
-                                className="px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 rounded-lg transition"
-                            >
-                                + Unggah Berkas
-                            </Link>
+                            {isUploadUnlocked ? (
+                                <Link
+                                    href="/dashboard/upload"
+                                    className="px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 rounded-lg transition"
+                                >
+                                    + Unggah Berkas
+                                </Link>
+                            ) : (
+                                <button
+                                    type="button"
+                                    disabled
+                                    title="Lengkapi seluruh 5 step formulir biodata terlebih dahulu"
+                                    className="px-3 py-1.5 text-xs font-semibold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg inline-flex items-center gap-1.5 cursor-not-allowed"
+                                >
+                                    <Lock className="w-3 h-3" />
+                                    <span>Terkunci</span>
+                                </button>
+                            )}
                         </div>
 
                         <div className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
@@ -577,12 +689,24 @@ export default function DashboardBeranda() {
                             </p>
                         </div>
                         <div className="mt-4">
-                            <Link
-                                href="/dashboard/status"
-                                className="w-full block text-center py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 border border-emerald-300 dark:border-emerald-700 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
-                            >
-                                Lihat Rincian Status Lengkap
-                            </Link>
+                            {isStatusUnlocked ? (
+                                <Link
+                                    href="/dashboard/status"
+                                    className="w-full block text-center py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 border border-emerald-300 dark:border-emerald-700 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
+                                >
+                                    Lihat Rincian Status Lengkap
+                                </Link>
+                            ) : (
+                                <button
+                                    type="button"
+                                    disabled
+                                    title="Lengkapi semua berkas wajib di menu Upload Dokumen terlebih dahulu"
+                                    className="w-full py-2 text-xs font-semibold text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
+                                >
+                                    <Lock className="w-3.5 h-3.5" />
+                                    <span>Terkunci — Lengkapi {totalRequiredDocCount} Berkas Dahulu</span>
+                                </button>
+                            )}
                         </div>
                     </div>
 
@@ -614,16 +738,24 @@ export default function DashboardBeranda() {
                                 ? 'Selamat! Berkas Anda telah terverifikasi. Unduh Kartu Tanda Peserta Ujian Offline sekarang.'
                                 : 'Kartu Ujian dapat diunduh setelah seluruh dokumen persyaratan dinyatakan Terverifikasi (Valid).'}
                         </p>
-                        <Link
-                            href="/dashboard/kartu-ujian"
-                            className={`w-full block text-center py-2.5 px-4 rounded-xl font-bold text-xs transition shadow-xs ${
-                                pendaftaran?.status === 'VALID'
-                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                    : 'bg-amber-200/70 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 hover:bg-amber-200'
-                            }`}
-                        >
-                            {pendaftaran?.status === 'VALID' ? 'Buka & Unduh Kartu Ujian' : 'Cek Syarat Kartu Ujian'}
-                        </Link>
+                        {isKartuUjianUnlocked ? (
+                            <Link
+                                href="/dashboard/kartu-ujian"
+                                className="w-full block text-center py-2.5 px-4 rounded-xl font-bold text-xs transition shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                            >
+                                Buka &amp; Unduh Kartu Ujian
+                            </Link>
+                        ) : (
+                            <button
+                                type="button"
+                                disabled
+                                title="Kartu Ujian terbuka setelah berkas Terverifikasi (Valid)"
+                                className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-amber-100/70 dark:bg-amber-950/30 text-amber-800/70 dark:text-amber-300/60 border border-amber-200/80 dark:border-amber-800/50 inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
+                            >
+                                <Lock className="w-3.5 h-3.5" />
+                                <span>Terkunci — Menunggu Validasi</span>
+                            </button>
+                        )}
                     </div>
 
                     {/* Kontak Bantuan */}

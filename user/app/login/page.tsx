@@ -203,7 +203,7 @@ export default function LoginPage() {
                                 <div>
                                     <label
                                         htmlFor="email"
-                                        className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5"
+                                        className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
                                     >
                                         Alamat Email
                                     </label>
@@ -227,7 +227,7 @@ export default function LoginPage() {
                                     <div className="flex items-center justify-between mb-1.5">
                                         <label
                                             htmlFor="password"
-                                            className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                                            className="block text-xs font-bold text-slate-700 dark:text-slate-300"
                                         >
                                             Kata Sandi
                                         </label>

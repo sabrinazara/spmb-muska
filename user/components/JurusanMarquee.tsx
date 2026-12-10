@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { API_ENDPOINTS } from '@/lib/api';
+import { API_ENDPOINTS, resolveMediaUrl } from '@/lib/api';
 
 export const DAFTAR_JURUSAN_FALLBACK = [
     {
@@ -65,13 +65,7 @@ export default function JurusanMarquee() {
     const [jurusanList, setJurusanList] = useState<JurusanItem[]>(DAFTAR_JURUSAN_FALLBACK);
 
     const getFullUrl = (url: string | null | undefined, fallback: string = '/logo.png') => {
-        if (!url) return fallback;
-        if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) return url;
-        if (url.startsWith('/uploads/')) {
-            const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-            return `${apiBase}${url}`;
-        }
-        return url;
+        return resolveMediaUrl(url, fallback);
     };
 
     // Ambil data logo jurusan langsung dari CMS/API agar sinkron dengan landing page

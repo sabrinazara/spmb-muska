@@ -220,21 +220,38 @@ export class DokumenService {
             });
         }
 
-        // Jika dokumen ini VALID dan jenisnya identitas (KTP/KK/Kartu Pelajar), otomatis perbarui status Pendaftaran
-        if (statusValidasi === 'VALID' && isIdentityDoc) {
+        // Cek apakah seluruh 5 berkas wajib di dropdown sudah diunggah dan ada dokumen identitas yang VALID
+        const requiredDocTypes = ['KK', 'KIA_KARTU_PELAJAR', 'SKL_IJAZAH', 'PAS_FOTO', 'AKTA'];
+        const allDocsForStudent = await this.prisma.dokumen.findMany({
+            where: { pendaftaranId: pendaftaran.id },
+            select: { jenisDokumen: true, status: true },
+        });
+        const uploadedJenisSet = new Set(allDocsForStudent.map((d) => d.jenisDokumen));
+        const hasAllRequiredDocs = requiredDocTypes.every((docType) => uploadedJenisSet.has(docType));
+        const hasValidIdentityDoc = allDocsForStudent.some((d) => {
+            const upper = d.jenisDokumen.toUpperCase();
+            return d.status === 'VALID' && (upper.includes('KTP') || upper.includes('KK') || upper.includes('PELAJAR') || upper.includes('KIA'));
+        });
+
+        // Otomatis perbarui status Pendaftaran menjadi VALID hanya bila seluruh berkas wajib telah lengkap
+        if (hasAllRequiredDocs && hasValidIdentityDoc) {
             await this.prisma.pendaftaran.update({
                 where: { id: pendaftaran.id },
                 data: {
                     status: 'VALID',
-                    catatanVerifikasi: `Dokumen ${jenisDokumen} berhasil diverifikasi secara otomatis oleh sistem OCR. NIK cocok (${nikPendaftar}).`,
+                    catatanVerifikasi: `Seluruh 5 berkas wajib telah lengkap dan dokumen identitas terverifikasi oleh sistem OCR (NIK: ${nikPendaftar}).`,
                 },
             });
         }
 
         return {
-            message: statusValidasi === 'VALID'
-                ? `Dokumen ${jenisDokumen} valid. NIK cocok dengan biodata pendaftaran!`
-                : `Dokumen ${jenisDokumen} berhasil disimpan, menunggu validasi panitia.`,
+            message: !hasAllRequiredDocs
+                ? statusValidasi === 'VALID'
+                    ? `Dokumen ${jenisDokumen} berhasil disimpan & tervalidasi OCR! Lanjutkan mengunggah sisa berkas wajib pada dropdown.`
+                    : `Dokumen ${jenisDokumen} berhasil disimpan! Lanjutkan mengunggah sisa berkas wajib pada dropdown.`
+                : statusValidasi === 'VALID'
+                    ? `Dokumen ${jenisDokumen} valid dan seluruh 5 berkas wajib telah lengkap!`
+                    : `Dokumen ${jenisDokumen} berhasil disimpan, seluruh 5 berkas wajib menunggu verifikasi panitia.`,
             status: statusValidasi,
             data: dokumen,
             teksEkstraksi,
