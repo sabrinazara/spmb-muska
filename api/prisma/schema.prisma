@@ -122,14 +122,19 @@ model Jurusan {
 }
 
 model Dokumen {
-  id              String           @id @default(uuid())
-  pendaftaranId   String
-  pendaftaran     Pendaftaran      @relation(fields: [pendaftaranId], references: [id])
-  jenisDokumen    String           // KTP, KK, Ijazah, Bukti Transfer
-  fileUrl         String
-  hasiltEkstraksi String?          // Teks hasil OCR dari Python AI
-  status          StatusVerifikasi @default(PENDING)
-  createdAt       DateTime         @default(now())
+  id                String           @id @default(uuid())
+  pendaftaranId     String
+  pendaftaran       Pendaftaran      @relation(fields: [pendaftaranId], references: [id])
+  jenisDokumen      String           // KK, KIA_KARTU_PELAJAR, SKL_IJAZAH, PAS_FOTO, AKTA, KIP
+  documentType      String?          // Canonical schema type: KK, KARTU_PELAJAR, SKL_IJAZAH, AKTA_KELAHIRAN, KIP, PAS_FOTO
+  fileUrl           String
+  hasiltEkstraksi   String?          // JSON string payload hasil ekstraksi OCR terstruktur
+  extractedData     Json?            // Structured JSON field sesuai skema documentType
+  ocrRawText        String?          @db.Text
+  catatanVerifikasi String?          @db.Text
+  status            StatusVerifikasi @default(PENDING)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @default(now()) @updatedAt
 }
 
 model AuditLog {
@@ -304,17 +309,27 @@ model GaleriSekolah {
 // ==========================================
 
 model KipSubmission {
-  id           String    @id @default(uuid())
-  userId       String
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  nomorKip     String    @default("")
-  namaDiKartu  String    @default("")
-  imageUrl     String
-  ocrRawText   String?   @db.Text
-  status       KipStatus @default(PENDING)
-  catatanAdmin String?   @db.Text
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @default(now()) @updatedAt
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentType  String    @default("KIP")
+  nomorKip      String    @default("")
+  namaDiKartu   String    @default("")
+  namaPemegang  String    @default("")
+  tanggalLahir  String?
+  nisn          String?
+  jenisKelamin  String?
+  namaIbuWali   String?
+  namaAyahWali  String?
+  alamat        String?   @db.Text
+  nomorKartu    String    @default("")
+  extractedData Json?
+  imageUrl      String
+  ocrRawText    String?   @db.Text
+  status        KipStatus @default(PENDING)
+  catatanAdmin  String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
 
   @@index([userId])
   @@index([status])

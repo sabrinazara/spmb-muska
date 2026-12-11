@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, use, Suspense } from 'react';
+import { useState, useEffect, useCallback, use, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
@@ -12,15 +12,11 @@ import {
     Eye,
     Maximize2,
     FileText,
-    Shield,
-    Calendar,
-    MapPin,
     Award,
     Save,
     AlertCircle,
     Loader2,
     X,
-    User,
     Sparkles,
 } from 'lucide-react';
 import { API_ENDPOINTS, API_BASE_URL, getAuthHeaders } from '@/lib/api';
@@ -73,10 +69,33 @@ const parseOcrPayload = (raw: string | null): { text: string; parsed: ParsedIdCa
 interface DokumenItem {
     id: string;
     jenisDokumen: string;
+    documentType?: string;
     fileUrl: string;
     hasiltEkstraksi: string | null;
+    extractedData?: Record<string, string | undefined> | null;
     status: 'VALID' | 'PENDING' | 'INVALID';
+    catatanVerifikasi?: string | null;
     createdAt: string;
+}
+
+interface KipSubmissionDetail {
+    id: string;
+    nomorKip: string;
+    namaDiKartu: string;
+    imageUrl: string;
+    status: 'PENDING' | 'VERIFIED' | 'REJECTED';
+    catatanAdmin: string | null;
+    createdAt: string;
+    documentType?: string;
+    namaPemegang?: string;
+    tanggalLahir?: string;
+    nisn?: string;
+    jenisKelamin?: string;
+    namaIbuWali?: string;
+    namaAyahWali?: string;
+    alamat?: string;
+    nomorKartu?: string;
+    extractedData?: Record<string, string | undefined>;
 }
 
 interface DetailPendaftar {
@@ -122,6 +141,7 @@ interface DetailPendaftar {
     createdAt: string;
     user?: { id: string; email: string; nama: string | null };
     dokumen: DokumenItem[];
+    kipSubmissions?: KipSubmissionDetail[];
 }
 
 function DetailPendaftarContent({ id }: { id: string }) {
@@ -148,7 +168,7 @@ function DetailPendaftarContent({ id }: { id: string }) {
     const [statusKelulusan, setStatusKelulusan] = useState<'LULUS' | 'TIDAK_LULUS' | 'MENUNGGU'>('MENUNGGU');
     const [savingNilai, setSavingNilai] = useState(false);
 
-    const fetchDetail = async () => {
+    const fetchDetail = useCallback(async () => {
         setLoading(true);
         setErrorMsg(null);
         try {
@@ -181,16 +201,19 @@ function DetailPendaftarContent({ id }: { id: string }) {
             setRuangUjian(result.ruangUjian || '');
             setJadwalUjian(result.jadwalUjian || '');
             setStatusKelulusan(result.statusKelulusan || 'MENUNGGU');
-        } catch (err: any) {
-            setErrorMsg(err.message || 'Gagal memuat detail data pendaftar');
+        } catch (err: unknown) {
+            setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat detail data pendaftar');
         } finally {
             setLoading(false);
         }
-    };
+    }, [id, router]);
 
     useEffect(() => {
-        fetchDetail();
-    }, [id]);
+        const timer = setTimeout(() => {
+            void fetchDetail();
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [fetchDetail]);
 
     // Handle Document Verification Submit
     const handleSaveVerifikasi = async (overrideStatus?: 'VALID' | 'INVALID') => {
@@ -213,9 +236,10 @@ function DetailPendaftarContent({ id }: { id: string }) {
             cmsToast.change(`Status verifikasi berkas berhasil diubah menjadi ${targetStatus}.`, 'Perubahan Status Berkas');
             setStatusVerifikasi(targetStatus);
             fetchDetail();
-        } catch (err: any) {
-            setActionMsg({ type: 'error', text: err.message || 'Terjadi kesalahan sistem' });
-            cmsToast.error(err.message || 'Terjadi kesalahan sistem saat verifikasi berkas.', 'Gagal Verifikasi');
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Terjadi kesalahan sistem';
+            setActionMsg({ type: 'error', text: msg });
+            cmsToast.error(msg, 'Gagal Verifikasi');
         } finally {
             setSavingVerifikasi(false);
         }
@@ -226,7 +250,7 @@ function DetailPendaftarContent({ id }: { id: string }) {
         setSavingNilai(true);
         setActionMsg(null);
         try {
-            const payload: any = {
+            const payload: Record<string, string | number | undefined> = {
                 statusKelulusan,
                 ruangUjian: ruangUjian.trim() || undefined,
                 jadwalUjian: jadwalUjian.trim() || undefined,
@@ -246,9 +270,10 @@ function DetailPendaftarContent({ id }: { id: string }) {
             setActionMsg({ type: 'success', text: 'Ruang ujian, jadwal, nilai, dan status kelulusan berhasil diperbarui.' });
             cmsToast.update('Ruang ujian, jadwal, nilai CBT, dan status kelulusan siswa berhasil disimpan.', 'Pembaruan Data Ujian');
             fetchDetail();
-        } catch (err: any) {
-            setActionMsg({ type: 'error', text: err.message || 'Gagal menyimpan nilai' });
-            cmsToast.error(err.message || 'Gagal menyimpan data nilai dan kelulusan.', 'Gagal Menyimpan');
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Gagal menyimpan nilai';
+            setActionMsg({ type: 'error', text: msg });
+            cmsToast.error(msg, 'Gagal Menyimpan');
         } finally {
             setSavingNilai(false);
         }
@@ -312,7 +337,22 @@ function DetailPendaftarContent({ id }: { id: string }) {
 
     const currentDoc = data.dokumen[selectedDocIndex] || null;
     const { text: rawDocText, parsed: parsedOcr } = parseOcrPayload(currentDoc?.hasiltEkstraksi || null);
-    const nikMatch = (parsedOcr?.nik && parsedOcr.nik !== '-' && parsedOcr.nik === data.nik) || (rawDocText && rawDocText.includes(data.nik));
+    const docType = (currentDoc?.documentType || currentDoc?.jenisDokumen || '').toUpperCase();
+    const extractedData: Record<string, string | undefined> = currentDoc?.extractedData || (currentDoc?.hasiltEkstraksi ? (() => {
+        try {
+            const obj = JSON.parse(currentDoc.hasiltEkstraksi);
+            return (obj?.extractedData || obj?.parsed || obj?.parsedData || obj) as Record<string, string | undefined>;
+        } catch {
+            return null;
+        }
+    })() : null) || {};
+
+    const isPasFoto = docType === 'PAS_FOTO';
+    const isKartuPelajar = docType === 'KARTU_PELAJAR' || docType === 'KIA_KARTU_PELAJAR';
+    const isSklIjazah = docType === 'SKL_IJAZAH';
+    const isAkta = docType === 'AKTA_KELAHIRAN' || docType === 'AKTA';
+
+    const nikMatch = (extractedData?.nik && extractedData.nik === data.nik) || (parsedOcr?.nik && parsedOcr.nik !== '-' && parsedOcr.nik === data.nik) || (rawDocText && rawDocText.includes(data.nik));
 
     return (
         <div className="space-y-6 font-sans pb-12 animate-in fade-in duration-300">
@@ -458,9 +498,14 @@ function DetailPendaftarContent({ id }: { id: string }) {
                             <div className="space-y-3">
                                 <div className="flex items-center justify-between">
                                     <div className="text-xs font-bold text-slate-700 dark:text-slate-300 tracking-wider flex items-center gap-1.5">
-                                        <span>Hasil Ekstraksi OCR</span>
+                                        <span>{isPasFoto ? 'Informasi Pas Foto' : `Hasil Ekstraksi OCR (${docType || currentDoc.jenisDokumen})`}</span>
                                     </div>
-                                    {nikMatch ? (
+                                    {isPasFoto ? (
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/50 border border-blue-300 dark:border-blue-700 px-2 py-0.5 rounded-full">
+                                            <Sparkles className="w-3 h-3 text-blue-600" />
+                                            <span>Tanpa OCR</span>
+                                        </span>
+                                    ) : nikMatch ? (
                                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700 px-2 py-0.5 rounded-full">
                                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                             <span>NIK Valid & Terverifikasi</span>
@@ -473,30 +518,161 @@ function DetailPendaftarContent({ id }: { id: string }) {
                                     )}
                                 </div>
 
-                                {/* Full Structured Identity Table */}
+                                {/* Full Structured Identity Table based on documentType */}
                                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80 text-xs shadow-2xs">
-                                    <div className="grid grid-cols-2 p-2.5 bg-slate-50/70 dark:bg-slate-900/40">
-                                        <div>
-                                            <span className="text-[10px] uppercase font-bold text-slate-400 block">NIK:</span>
-                                            <span className="font-mono font-bold text-slate-900 dark:text-white">
-                                                {parsedOcr?.nik && parsedOcr.nik !== '-' ? parsedOcr.nik : (nikMatch ? data.nik : 'Tidak terdeteksi')}
-                                            </span>
+                                    {isPasFoto ? (
+                                        <div className="p-4 bg-blue-50/60 dark:bg-blue-950/30 text-xs text-blue-900 dark:text-blue-300 space-y-1">
+                                            <div className="font-bold text-sm flex items-center gap-1.5">
+                                                <Sparkles className="w-4 h-4 text-blue-600" />
+                                                <span>Pas Foto Resmi Calon Siswa (Tanpa Blok OCR)</span>
+                                            </div>
+                                            <p className="text-[11px] leading-relaxed">
+                                                Dokumen ini merupakan pas foto formal pendaftar. Tidak ada ekstraksi teks OCR pada berkas ini. Periksa kejelasan foto formal berbusana seragam atau pakaian rapi.
+                                            </p>
                                         </div>
-                                        <div>
-                                            <span className="text-[10px] uppercase font-bold text-slate-400 block">Kesesuaian NIK:</span>
-                                            <span className={nikMatch ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-rose-500 font-semibold'}>
-                                                {nikMatch ? '100% Cocok dengan Siswa' : 'Berbeda / Buram'}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    {parsedOcr ? (
+                                    ) : isKartuPelajar ? (
                                         <>
+                                            <div className="grid grid-cols-2 p-2.5 bg-slate-50/70 dark:bg-slate-900/40">
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Nama Lengkap (Kartu Pelajar):</span>
+                                                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                                                        {extractedData?.nama || parsedOcr?.nama || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">NIS / NISN:</span>
+                                                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                                        {extractedData?.nis_nisn || '-'}
+                                                    </span>
+                                                </div>
+                                            </div>
                                             <div className="grid grid-cols-2 p-2.5">
                                                 <div>
-                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Nama di KTP/KK:</span>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Tempat &amp; Tgl Lahir:</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">
+                                                        {extractedData?.tempat_tanggal_lahir || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Jenis Kelamin:</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">
+                                                        {extractedData?.jenis_kelamin || '-'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="p-2.5 bg-slate-50/40 dark:bg-slate-900/20">
+                                                <span className="text-[10px] uppercase font-bold text-slate-400 block">Alamat Tempat Tinggal:</span>
+                                                <span className="text-slate-800 dark:text-slate-200">
+                                                    {extractedData?.alamat || '-'}
+                                                </span>
+                                            </div>
+                                        </>
+                                    ) : isSklIjazah ? (
+                                        <>
+                                            <div className="grid grid-cols-2 p-2.5 bg-slate-50/70 dark:bg-slate-900/40">
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Nomor Ijazah Nasional (NIN):</span>
+                                                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                                        {extractedData?.nomor_ijazah_nasional || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">NPSN Sekolah:</span>
+                                                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                                        {extractedData?.npsn || '-'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-2 p-2.5">
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Nama Satuan Pendidikan:</span>
                                                     <span className="font-bold text-slate-800 dark:text-slate-200">
-                                                        {parsedOcr.nama || '-'}
+                                                        {extractedData?.nama_satuan_pendidikan || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Nama Lengkap Siswa:</span>
+                                                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                                                        {extractedData?.nama_lengkap || extractedData?.nama || data.namaLengkap || '-'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-3 p-2.5 bg-slate-50/40 dark:bg-slate-900/20 text-[11px]">
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Tempat &amp; Tgl Lahir:</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">{extractedData?.tempat_tanggal_lahir || '-'}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">NISN:</span>
+                                                    <span className="font-mono font-bold">{extractedData?.nisn || '-'}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Status Kelulusan:</span>
+                                                    <span className="font-bold text-emerald-600">{extractedData?.pernyataan_kelulusan || 'LULUS'}</span>
+                                                </div>
+                                            </div>
+                                            <div className="p-2.5">
+                                                <span className="text-[10px] uppercase font-bold text-slate-400 block">Tempat &amp; Tanggal Penerbitan:</span>
+                                                <span className="text-slate-800 dark:text-slate-200">{extractedData?.tempat_tanggal_penerbitan || '-'}</span>
+                                            </div>
+                                        </>
+                                    ) : isAkta ? (
+                                        <>
+                                            <div className="grid grid-cols-2 p-2.5 bg-slate-50/70 dark:bg-slate-900/40">
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Nama Lengkap Anak:</span>
+                                                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                                                        {extractedData?.nama_lengkap || extractedData?.nama || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">NIK Anak:</span>
+                                                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                                        {extractedData?.nik || parsedOcr?.nik || '-'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-3 p-2.5">
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Tempat &amp; Tgl Lahir:</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">{extractedData?.tempat_tanggal_lahir || '-'}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Jenis Kelamin:</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">{extractedData?.jenis_kelamin || '-'}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Kewarganegaraan:</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">{extractedData?.status_kewarganegaraan || 'WNI'}</span>
+                                                </div>
+                                            </div>
+                                            <div className="p-2.5 bg-slate-50/40 dark:bg-slate-900/20">
+                                                <span className="text-[10px] uppercase font-bold text-slate-400 block">Nama Orang Tua (Ayah / Ibu):</span>
+                                                <span className="font-bold text-slate-800 dark:text-slate-200">{extractedData?.nama_orang_tua || '-'}</span>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        /* KK / Default */
+                                        <>
+                                            <div className="grid grid-cols-2 p-2.5 bg-slate-50/70 dark:bg-slate-900/40">
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">NIK:</span>
+                                                    <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                                        {extractedData?.nik || parsedOcr?.nik || (nikMatch ? data.nik : 'Tidak terdeteksi')}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Kesesuaian NIK:</span>
+                                                    <span className={nikMatch ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-rose-500 font-semibold'}>
+                                                        {nikMatch ? '100% Cocok dengan Siswa' : 'Berbeda / Buram'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-2 p-2.5">
+                                                <div>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Nama di KK:</span>
+                                                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                                                        {extractedData?.nama || parsedOcr?.nama || '-'}
                                                     </span>
                                                 </div>
                                                 <div>
@@ -506,57 +682,55 @@ function DetailPendaftarContent({ id }: { id: string }) {
                                                     </span>
                                                 </div>
                                             </div>
-
                                             <div className="grid grid-cols-2 p-2.5 bg-slate-50/40 dark:bg-slate-900/20">
                                                 <div>
-                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Tempat & Tgl Lahir:</span>
+                                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Tempat &amp; Tgl Lahir:</span>
                                                     <span className="text-slate-800 dark:text-slate-200">
-                                                        {parsedOcr.tempat_lahir || '-'}, {parsedOcr.tanggal_lahir || '-'}
+                                                        {extractedData?.tempat_tanggal_lahir || (parsedOcr?.tempat_lahir ? `${parsedOcr.tempat_lahir}, ${parsedOcr.tanggal_lahir || ''}` : '-')}
                                                     </span>
                                                 </div>
                                                 <div>
                                                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Jenis Kelamin:</span>
                                                     <span className="text-slate-800 dark:text-slate-200">
-                                                        {parsedOcr.jenis_kelamin || '-'}
+                                                        {extractedData?.jenis_kelamin || parsedOcr?.jenis_kelamin || '-'}
                                                     </span>
                                                 </div>
                                             </div>
-
                                             <div className="p-2.5">
                                                 <span className="text-[10px] uppercase font-bold text-slate-400 block">Alamat / RT-RW / Desa:</span>
                                                 <span className="text-slate-800 dark:text-slate-200">
-                                                    {parsedOcr.alamat !== '-' ? parsedOcr.alamat : ''} {parsedOcr.rt_rw !== '-' ? `RT/RW ${parsedOcr.rt_rw}` : ''} {parsedOcr.kel_desa !== '-' ? `Desa ${parsedOcr.kel_desa}` : ''} {parsedOcr.kecamatan !== '-' ? `Kec. ${parsedOcr.kecamatan}` : ''}
-                                                    {parsedOcr.alamat === '-' && parsedOcr.rt_rw === '-' && parsedOcr.kel_desa === '-' ? '-' : ''}
+                                                    {extractedData?.alamat || parsedOcr?.alamat || '-'}
                                                 </span>
                                             </div>
-
                                             <div className="grid grid-cols-3 p-2.5 bg-slate-50/40 dark:bg-slate-900/20 text-[11px]">
                                                 <div>
                                                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Agama:</span>
-                                                    <span>{parsedOcr.agama || '-'}</span>
+                                                    <span>{extractedData?.agama || parsedOcr?.agama || '-'}</span>
                                                 </div>
                                                 <div>
                                                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Pekerjaan:</span>
-                                                    <span>{parsedOcr.pekerjaan || '-'}</span>
+                                                    <span>{extractedData?.pekerjaan || parsedOcr?.pekerjaan || '-'}</span>
                                                 </div>
                                                 <div>
                                                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Nomor KK:</span>
-                                                    <span className="font-mono">{parsedOcr.nomor_kk || '-'}</span>
+                                                    <span className="font-mono">{extractedData?.no_kk || parsedOcr?.nomor_kk || '-'}</span>
                                                 </div>
                                             </div>
                                         </>
-                                    ) : null}
+                                    )}
                                 </div>
 
-                                {/* Raw OCR Text Container */}
-                                <div>
-                                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                                        Teks Mentah Hasil Pemindaian OCR:
-                                    </label>
-                                    <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-300 h-28 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text shadow-inner">
-                                        {rawDocText || '(Tidak ada teks terdeteksi atau berkas belum dipindai)'}
+                                {/* Raw OCR Text Container (hidden for Pas Foto) */}
+                                {!isPasFoto && (
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                                            Teks Mentah Hasil Pemindaian OCR:
+                                        </label>
+                                        <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-300 h-28 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text shadow-inner">
+                                            {rawDocText || '(Tidak ada teks terdeteksi atau berkas belum dipindai)'}
+                                        </div>
                                     </div>
-                                </div>
+                                )}
                             </div>
 
                             {/* Verification Form Action Buttons */}
@@ -713,7 +887,7 @@ function DetailPendaftarContent({ id }: { id: string }) {
                         </label>
                         <select
                             value={statusKelulusan}
-                            onChange={(e) => setStatusKelulusan(e.target.value as any)}
+                            onChange={(e) => setStatusKelulusan(e.target.value as 'LULUS' | 'TIDAK_LULUS' | 'MENUNGGU')}
                             className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                         >
                             <option value="MENUNGGU">MENUNGGU (Belum Diputuskan)</option>

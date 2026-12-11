@@ -30,6 +30,16 @@ interface KipSubmissionAdmin {
     userId: string;
     nomorKip: string;
     namaDiKartu: string;
+    documentType?: string;
+    namaPemegang?: string;
+    tanggalLahir?: string;
+    nisn?: string;
+    jenisKelamin?: string;
+    namaIbuWali?: string;
+    namaAyahWali?: string;
+    alamat?: string;
+    nomorKartu?: string;
+    extractedData?: Record<string, string | undefined>;
     imageUrl: string;
     ocrRawText: string | null;
     status: KipStatus;
@@ -89,6 +99,14 @@ export default function KipManagementView() {
     const [editForm, setEditForm] = useState({
         nomorKip: '',
         namaDiKartu: '',
+        nama_pemegang: '',
+        tanggal_lahir: '',
+        nisn: '',
+        jenis_kelamin: '',
+        nama_ibu_wali: '',
+        nama_ayah_wali: '',
+        alamat: '',
+        nomor_kartu: '',
         status: 'PENDING' as KipStatus,
         catatanAdmin: '',
     });
@@ -196,10 +214,19 @@ export default function KipManagementView() {
     };
 
     const handleOpenEdit = (item: KipSubmissionAdmin) => {
+        const ext = item.extractedData || {};
         setEditItem(item);
         setEditForm({
-            nomorKip: item.nomorKip || '',
-            namaDiKartu: item.namaDiKartu || '',
+            nomorKip: item.nomorKartu || ext.nomor_kartu || item.nomorKip || '',
+            namaDiKartu: item.namaPemegang || ext.nama_pemegang || item.namaDiKartu || '',
+            nama_pemegang: item.namaPemegang || ext.nama_pemegang || item.namaDiKartu || '',
+            tanggal_lahir: item.tanggalLahir || ext.tanggal_lahir || '',
+            nisn: item.nisn || ext.nisn || '',
+            jenis_kelamin: item.jenisKelamin || ext.jenis_kelamin || '',
+            nama_ibu_wali: item.namaIbuWali || ext.nama_ibu_wali || '',
+            nama_ayah_wali: item.namaAyahWali || ext.nama_ayah_wali || '',
+            alamat: item.alamat || ext.alamat || '',
+            nomor_kartu: item.nomorKartu || ext.nomor_kartu || item.nomorKip || '',
             status: item.status,
             catatanAdmin: item.catatanAdmin || '',
         });
@@ -605,24 +632,67 @@ export default function KipManagementView() {
                                     <span>Data Terinput & Hasil Teks OCR</span>
                                 </div>
 
-                                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
-                                    <div>
-                                        <span className="text-slate-600 block text-[10px] font-bold">Nomor KIP</span>
-                                        <span className="font-mono font-extrabold text-sm text-slate-900 dark:text-white">
-                                            {inspectItem.nomorKip}
-                                        </span>
-                                    </div>
-                                    <div>
-                                        <span className="text-slate-600 block text-[10px] font-bold">Nama Pemegang di Kartu</span>
-                                        <span className="font-bold text-slate-900 dark:text-slate-200">
-                                            {inspectItem.namaDiKartu}
-                                        </span>
-                                    </div>
+                                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+                                    {(() => {
+                                        const ext = inspectItem.extractedData || {};
+                                        return (
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                <div>
+                                                    <span className="text-slate-500 block text-[10px] font-bold uppercase">Nomor Kartu KIP</span>
+                                                    <span className="font-mono font-extrabold text-sm text-slate-900 dark:text-white">
+                                                        {inspectItem.nomorKartu || ext.nomor_kartu || inspectItem.nomorKip || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-slate-500 block text-[10px] font-bold uppercase">Nama Pemegang</span>
+                                                    <span className="font-bold text-slate-900 dark:text-slate-200">
+                                                        {inspectItem.namaPemegang || ext.nama_pemegang || inspectItem.namaDiKartu || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-slate-500 block text-[10px] font-bold uppercase">Tanggal Lahir</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">
+                                                        {inspectItem.tanggalLahir || ext.tanggal_lahir || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-slate-500 block text-[10px] font-bold uppercase">NISN</span>
+                                                    <span className="font-mono text-slate-800 dark:text-slate-200">
+                                                        {inspectItem.nisn || ext.nisn || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-slate-500 block text-[10px] font-bold uppercase">Jenis Kelamin</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">
+                                                        {inspectItem.jenisKelamin || ext.jenis_kelamin || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-slate-500 block text-[10px] font-bold uppercase">Nama Ibu / Wali</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">
+                                                        {inspectItem.namaIbuWali || ext.nama_ibu_wali || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-slate-500 block text-[10px] font-bold uppercase">Nama Ayah / Wali</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">
+                                                        {inspectItem.namaAyahWali || ext.nama_ayah_wali || '-'}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-slate-500 block text-[10px] font-bold uppercase">Alamat</span>
+                                                    <span className="text-slate-800 dark:text-slate-200">
+                                                        {inspectItem.alamat || ext.alamat || '-'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
                                     <div>
                                         <span className="text-slate-600 block text-[10px] font-bold mb-1">
                                             Teks Mentah
                                         </span>
-                                        <pre className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-36 overflow-y-auto">
+                                        <pre className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-28 overflow-y-auto">
                                             {inspectItem.ocrRawText || 'Tidak ada teks mentah OCR tersimpan.'}
                                         </pre>
                                     </div>
@@ -680,11 +750,11 @@ export default function KipManagementView() {
                     <form
                         onSubmit={handleSaveEdit}
                         onClick={(e) => e.stopPropagation()}
-                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl"
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto"
                     >
                         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                                Edit Data Pengajuan KIP
+                                Edit Data Pengajuan KIP (8 Field Terstruktur)
                             </h3>
                             <button
                                 type="button"
@@ -695,29 +765,101 @@ export default function KipManagementView() {
                             </button>
                         </div>
 
-                        <div className="space-y-3 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                             <div>
                                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                    Nomor KIP
+                                    Nomor Kartu KIP *
                                 </label>
                                 <input
                                     type="text"
                                     required
-                                    value={editForm.nomorKip}
-                                    onChange={(e) => setEditForm({ ...editForm, nomorKip: e.target.value })}
+                                    value={editForm.nomor_kartu}
+                                    onChange={(e) => setEditForm({ ...editForm, nomor_kartu: e.target.value, nomorKip: e.target.value })}
                                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono font-bold text-slate-900 dark:text-white"
                                 />
                             </div>
 
                             <div>
                                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                    Nama di Kartu
+                                    Nama Pemegang *
                                 </label>
                                 <input
                                     type="text"
                                     required
-                                    value={editForm.namaDiKartu}
-                                    onChange={(e) => setEditForm({ ...editForm, namaDiKartu: e.target.value })}
+                                    value={editForm.nama_pemegang}
+                                    onChange={(e) => setEditForm({ ...editForm, nama_pemegang: e.target.value, namaDiKartu: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    Tanggal Lahir
+                                </label>
+                                <input
+                                    type="text"
+                                    value={editForm.tanggal_lahir}
+                                    onChange={(e) => setEditForm({ ...editForm, tanggal_lahir: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    NISN
+                                </label>
+                                <input
+                                    type="text"
+                                    value={editForm.nisn}
+                                    onChange={(e) => setEditForm({ ...editForm, nisn: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-slate-900 dark:text-white"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    Jenis Kelamin
+                                </label>
+                                <input
+                                    type="text"
+                                    value={editForm.jenis_kelamin}
+                                    onChange={(e) => setEditForm({ ...editForm, jenis_kelamin: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    Nama Ibu / Wali
+                                </label>
+                                <input
+                                    type="text"
+                                    value={editForm.nama_ibu_wali}
+                                    onChange={(e) => setEditForm({ ...editForm, nama_ibu_wali: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    Nama Ayah / Wali
+                                </label>
+                                <input
+                                    type="text"
+                                    value={editForm.nama_ayah_wali}
+                                    onChange={(e) => setEditForm({ ...editForm, nama_ayah_wali: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    Alamat
+                                </label>
+                                <input
+                                    type="text"
+                                    value={editForm.alamat}
+                                    onChange={(e) => setEditForm({ ...editForm, alamat: e.target.value })}
                                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"
                                 />
                             </div>
@@ -737,12 +879,12 @@ export default function KipManagementView() {
                                 </select>
                             </div>
 
-                            <div>
+                            <div className="sm:col-span-2">
                                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                                     Catatan Admin
                                 </label>
                                 <textarea
-                                    rows={3}
+                                    rows={2}
                                     value={editForm.catatanAdmin}
                                     onChange={(e) => setEditForm({ ...editForm, catatanAdmin: e.target.value })}
                                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"

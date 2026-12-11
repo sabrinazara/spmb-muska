@@ -7,78 +7,13 @@ import {
 import { KipStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiIntegrationService } from '../ai-integration/ai-integration.service';
+import {
+    KipExtractedData,
+    parseDocumentByType,
+    sanitizeExtractedDataForType,
+} from '../dokumen/document-ocr.schema';
 import * as fs from 'fs';
 import * as path from 'path';
-
-interface KipOcrParsed {
-    nomorKip: string;
-    namaDiKartu: string;
-}
-
-const KIP_HEADER_NOISE = [
-    'KIP',
-    'KIPK',
-    'KULIAH',
-    'DIGITAL',
-    'KARTU',
-    'INDONESIA',
-    'PINTAR',
-    'PROGRAM',
-    'KEMENTERIAN',
-    'KEMENDIKBUD',
-    'KEMENDIKBUDRISTEK',
-    'KEMDIKBUD',
-    'KEMDIKBUDRISTEK',
-    'KEMDIKTISAINTEK',
-    'PENDIDIKAN',
-    'KEBUDAYAAN',
-    'RISET',
-    'TEKNOLOGI',
-    'SAINS',
-    'PUSLAPDIK',
-    'PUSAT',
-    'PEMBIAYAAN',
-    'ASESMEN',
-    'HOTLINE',
-    'JANUARI',
-    'FEBRUARI',
-    'MARET',
-    'APRIL',
-    'MEI',
-    'JUNI',
-    'JULI',
-    'AGUSTUS',
-    'SEPTEMBER',
-    'OKTOBER',
-    'NOVEMBER',
-    'DESEMBER',
-    'REPUBLIK',
-    'PEMERINTAH',
-    'SISWA',
-    'MAHASISWA',
-    'PELAJAR',
-    'PESERTA',
-    'SEKOLAH',
-    'PERGURUAN',
-    'TINGGI',
-    'NOMOR',
-    'KODE',
-    'REGISTRASI',
-    'PENDAFTARAN',
-    'BERLAKU',
-    'MASA',
-    'TAHUN',
-    'PERIODE',
-    'TERDAFTAR',
-    'NISN',
-    'NIK',
-    'TANDA',
-    'IDENTITAS',
-    'PEMEGANG',
-    'PENERIMA',
-    'ASAL',
-    'NAMA',
-];
 
 @Injectable()
 export class KipService {
@@ -87,152 +22,23 @@ export class KipService {
         private aiIntegrationService: AiIntegrationService,
     ) { }
 
-    private isNoiseOrCodeName(candidate: string, nomorKip: string): boolean {
-        const trimmed = (candidate || '').trim();
-        if (!trimmed || trimmed.length < 3) return true;
-
-        // Nama orang tidak boleh mengandung angka, email, atau URL
-        if (/\d|@|http|www\.|\.go\.id|\.sch\.id|\.co\.id|\.com/i.test(trimmed)) return true;
-
-        const upper = trimmed.toUpperCase();
-        const words = upper.replace(/[^A-Z\s]/g, ' ').split(/\s+/).filter(Boolean);
-        if (words.length === 0) return true;
-
-        // Tolak jika mengandung kata kunci header kartu KIP / KIP-Kuliah
-        const hasNoiseWord = words.some((w) => KIP_HEADER_NOISE.includes(w));
-        if (hasNoiseWord) return true;
-
-        // Tolak jika merupakan sisa huruf dari kode nomorKip (mis. K3QA5PK -> KQAPK)
-        const cleanNomorAlpha = (nomorKip || '').replace(/[^A-Z]/gi, '').toUpperCase();
-        if (cleanNomorAlpha.length >= 4) {
-            if (words.some((w) => w === cleanNomorAlpha || w.includes(cleanNomorAlpha))) {
-                return true;
+    private parseKipFields(
+        rawText: string,
+        parsedData?: Record<string, any> | null,
+    ): KipExtractedData {
+        const result = parseDocumentByType('KIP', rawText || '', parsedData || null);
+        return (
+            (result as KipExtractedData) || {
+                nama_pemegang: '',
+                tanggal_lahir: '',
+                nisn: '',
+                jenis_kelamin: '',
+                nama_ibu_wali: '',
+                nama_ayah_wali: '',
+                alamat: '',
+                nomor_kartu: '',
             }
-        }
-
-        // Nama orang di Indonesia umumnya tidak berupa satu kata singkatan konsonan semua tanpa vokal
-        if (words.some((w) => w.length >= 4 && !/[AEIOU]/.test(w))) {
-            return true;
-        }
-
-        return false;
-    }
-
-    /**
-     * Mengekstrak nomor KIP dan nama pemegang kartu dari teks hasil AI OCR.
-     */
-    private extractKipDetails(rawText: string, parsedData?: Record<string, any>): KipOcrParsed {
-        const text = rawText || '';
-        const upperText = text.toUpperCase();
-        const lines = text
-            .split(/\r?\n/)
-            .map((line) => line.trim())
-            .filter(Boolean);
-
-        // 1. Ekstraksi Nomor KIP
-        let nomorKip = '';
-
-        // Pola eksplisit berlabel Nomor KIP / No. KIP / No. Kartu / KIPK (tanpa melompati baris baru)
-        const labeledMatch = upperText.match(
-            /(?:NO\.?[ ]*KIP|NOMOR[ ]*KIP|KODE[ ]*KIP|KIP[ ]*NO\.?|NO\.?[ ]*KARTU|KIPK|KIP-K)[ ]*[:=\-#.]*[ ]*([A-Z0-9][A-Z0-9\- ]{4,22})/,
         );
-        if (labeledMatch?.[1]) {
-            const candidateId = labeledMatch[1].trim().replace(/[ ]+/g, '');
-            if (candidateId.length >= 5 && /[0-9]/.test(candidateId)) {
-                nomorKip = candidateId;
-            }
-        }
-
-        // Fallback pola angka panjang (6-16 digit seperti Nomor Kartu KIP / NISN / NIK di kartu)
-        if (!nomorKip) {
-            const longDigits = upperText.match(/\b\d{6,16}\b/g) || [];
-            const nonYearDigits = longDigits.filter((d) => !/^(19|20)\d{2}$/.test(d));
-            if (nonYearDigits.length > 0) {
-                nomorKip = nonYearDigits.sort((a, b) => b.length - a.length)[0] ?? '';
-            }
-        }
-
-        // Fallback kode alfanumerik 6-8 karakter khas Kartu Indonesia Pintar (mis. K3QA5PK, P98A7B)
-        if (!nomorKip) {
-            const alphanumCandidates =
-                upperText.match(/\b(?=[A-Z0-9]{6,8}\b)(?=.*\d)(?=.*[A-Z])[A-Z0-9]+\b/g) || [];
-            if (alphanumCandidates.length > 0) {
-                nomorKip = alphanumCandidates[0] ?? '';
-            }
-        }
-
-        if (!nomorKip && parsedData?.nisn && parsedData.nisn !== '-') {
-            nomorKip = String(parsedData.nisn).trim();
-        }
-        if (!nomorKip && parsedData?.nik && parsedData.nik !== '-') {
-            nomorKip = String(parsedData.nik).trim();
-        }
-
-        // 2. Ekstraksi Nama Pemegang Kartu
-        let namaDiKartu = '';
-        if (parsedData?.nama && parsedData.nama !== '-') {
-            const candidateFromParser = String(parsedData.nama).trim();
-            if (!this.isNoiseOrCodeName(candidateFromParser, nomorKip)) {
-                namaDiKartu = candidateFromParser;
-            }
-        }
-
-        if (!namaDiKartu) {
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i];
-                const upperLine = line.toUpperCase();
-                if (
-                    /\bNAMA\b/.test(upperLine) &&
-                    !['SEKOLAH', 'IBU', 'AYAH', 'ORTU', 'PERGURUAN'].some((skip) =>
-                        upperLine.includes(skip),
-                    )
-                ) {
-                    const sameLine = line
-                        .replace(
-                            /^.*?NAMA(?:\s*(?:SISWA|MAHASISWA|PENERIMA|LENGKAP|PEMEGANG|PESERTA))?\s*[:=~.\-]*\s*/i,
-                            '',
-                        )
-                        .trim();
-
-                    if (sameLine && !this.isNoiseOrCodeName(sameLine, nomorKip)) {
-                        namaDiKartu = sameLine.replace(/[^A-Za-z\s.'`]/g, ' ').replace(/\s+/g, ' ').trim();
-                        break;
-                    }
-
-                    // Jika nilai nama berada tepat pada baris di bawah label "Nama"
-                    const nextLine = lines[i + 1];
-                    if (nextLine && !this.isNoiseOrCodeName(nextLine, nomorKip)) {
-                        namaDiKartu = nextLine.replace(/[^A-Za-z\s.'`]/g, ' ').replace(/\s+/g, ' ').trim();
-                        break;
-                    }
-                }
-            }
-        }
-
-        // Heuristik baris nama murni huruf tanpa angka/kode kartu jika label "Nama:" tidak tercetak
-        if (!namaDiKartu) {
-            for (const line of lines) {
-                // Pastikan baris mentah tidak mengandung angka atau kode campuran huruf-angka sebelum dibersihkan
-                if (/\d/.test(line)) continue;
-
-                const candidate = line.replace(/[^A-Za-z\s.'`]/g, ' ').replace(/\s+/g, ' ').trim();
-                const words = candidate.split(/\s+/).filter(Boolean);
-                if (
-                    words.length >= 2 &&
-                    words.length <= 5 &&
-                    candidate.length >= 6 &&
-                    !this.isNoiseOrCodeName(candidate, nomorKip)
-                ) {
-                    namaDiKartu = candidate;
-                    break;
-                }
-            }
-        }
-
-        return {
-            nomorKip: nomorKip.slice(0, 40),
-            namaDiKartu: namaDiKartu.slice(0, 100),
-        };
     }
 
     private saveKipImage(file: Express.Multer.File): string {
@@ -284,7 +90,11 @@ export class KipService {
     // ENDPOINT SISWA
     // =========================================================================
 
-    async scanPreview(file: Express.Multer.File, captureSource?: string) {
+    async scanPreview(
+        file: Express.Multer.File,
+        captureSource?: string,
+        documentType: string = 'KIP',
+    ) {
         if (!file) {
             throw new BadRequestException('Foto kartu KIP wajib diunggah untuk dipindai.');
         }
@@ -294,7 +104,7 @@ export class KipService {
         let ocrError = false;
 
         try {
-            ocrResult = await this.aiIntegrationService.scanDocument(file);
+            ocrResult = await this.aiIntegrationService.scanDocument(file, undefined, documentType || 'KIP');
             ocrRawText = ocrResult?.text || '';
             if (ocrResult?.error) {
                 ocrError = true;
@@ -304,7 +114,7 @@ export class KipService {
             console.warn('Layanan AI OCR gagal merespons untuk KIP:', (error as any)?.message);
         }
 
-        const extracted = this.extractKipDetails(ocrRawText, ocrResult?.parsed_data);
+        const extractedData = this.parseKipFields(ocrRawText, ocrResult?.parsed_data);
         const hasText = ocrRawText.trim().length > 0;
         const ocrStatus =
             ocrError || (!hasText && ocrResult?.confidence === 'LOW')
@@ -317,9 +127,12 @@ export class KipService {
             filename: file.originalname,
             fileSizeBytes: file.size,
             captureSource: (captureSource || '').toUpperCase() === 'CAMERA' ? 'CAMERA' : 'FILE',
+            documentType: 'KIP',
             ocrRawText,
-            nomorKip: extracted.nomorKip,
-            namaDiKartu: extracted.namaDiKartu,
+            nomorKip: extractedData.nomor_kartu,
+            namaDiKartu: extractedData.nama_pemegang,
+            extractedData,
+            parsedData: extractedData,
             confidence: ocrResult?.confidence || 'MEDIUM',
             ocrStatus,
         };
@@ -329,8 +142,18 @@ export class KipService {
         userId: string,
         file: Express.Multer.File,
         payload: {
+            documentType?: string;
             nomorKip?: string;
             namaDiKartu?: string;
+            nama_pemegang?: string;
+            tanggal_lahir?: string;
+            nisn?: string;
+            jenis_kelamin?: string;
+            nama_ibu_wali?: string;
+            nama_ayah_wali?: string;
+            alamat?: string;
+            nomor_kartu?: string;
+            extractedData?: string | Record<string, any>;
             ocrRawText?: string;
         },
     ) {
@@ -339,29 +162,70 @@ export class KipService {
         }
 
         let ocrRawText = (payload.ocrRawText || '').trim();
-        let parsedOcr: KipOcrParsed = { nomorKip: '', namaDiKartu: '' };
+        let parsedJsonInput: Record<string, any> = {};
 
-        // Otomatis jalankan AI OCR apabila siswa langsung menyimpan tanpa scan preview
+        if (payload.extractedData) {
+            try {
+                parsedJsonInput =
+                    typeof payload.extractedData === 'string'
+                        ? JSON.parse(payload.extractedData)
+                        : payload.extractedData;
+            } catch {
+                parsedJsonInput = {};
+            }
+        }
+
+        let ocrParsed: KipExtractedData = this.parseKipFields(ocrRawText, parsedJsonInput);
+
         if (!ocrRawText) {
             try {
-                const ocrResult = await this.aiIntegrationService.scanDocument(file);
+                const ocrResult = await this.aiIntegrationService.scanDocument(file, undefined, 'KIP');
                 ocrRawText = (ocrResult?.text || '').trim();
-                parsedOcr = this.extractKipDetails(ocrRawText, ocrResult?.parsed_data);
+                ocrParsed = this.parseKipFields(ocrRawText, ocrResult?.parsed_data);
             } catch {
                 // Tetap lanjutkan simpan meskipun AI engine sedang offline
             }
-        } else {
-            parsedOcr = this.extractKipDetails(ocrRawText);
         }
 
-        const finalNomorKip = (payload.nomorKip || parsedOcr.nomorKip || '').trim();
-        const finalNamaDiKartu = (payload.namaDiKartu || parsedOcr.namaDiKartu || '').trim();
+        const mergedStructured = sanitizeExtractedDataForType('KIP', {
+            nama_pemegang:
+                payload.nama_pemegang ||
+                payload.namaDiKartu ||
+                parsedJsonInput?.nama_pemegang ||
+                ocrParsed.nama_pemegang,
+            tanggal_lahir:
+                payload.tanggal_lahir ||
+                parsedJsonInput?.tanggal_lahir ||
+                ocrParsed.tanggal_lahir,
+            nisn: payload.nisn || parsedJsonInput?.nisn || ocrParsed.nisn,
+            jenis_kelamin:
+                payload.jenis_kelamin ||
+                parsedJsonInput?.jenis_kelamin ||
+                ocrParsed.jenis_kelamin,
+            nama_ibu_wali:
+                payload.nama_ibu_wali ||
+                parsedJsonInput?.nama_ibu_wali ||
+                ocrParsed.nama_ibu_wali,
+            nama_ayah_wali:
+                payload.nama_ayah_wali ||
+                parsedJsonInput?.nama_ayah_wali ||
+                ocrParsed.nama_ayah_wali,
+            alamat: payload.alamat || parsedJsonInput?.alamat || ocrParsed.alamat,
+            nomor_kartu:
+                payload.nomor_kartu ||
+                payload.nomorKip ||
+                parsedJsonInput?.nomor_kartu ||
+                ocrParsed.nomor_kartu,
+        }) as unknown as KipExtractedData;
 
-        if (!finalNomorKip) {
-            throw new BadRequestException('Nomor KIP wajib diisi sebelum menyimpan pengajuan.');
+        const finalNomorKartu = (mergedStructured.nomor_kartu || '').trim();
+        const finalNamaPemegang = (mergedStructured.nama_pemegang || '').trim();
+
+        if (!finalNomorKartu) {
+            throw new BadRequestException('Nomor Kartu KIP wajib diisi sebelum menyimpan pengajuan.');
         }
-        if (!finalNamaDiKartu) {
-            throw new BadRequestException('Nama pemilik di kartu KIP wajib diisi.');
+        if (!finalNamaPemegang) {
+            throw new BadRequestException('Nama Pemegang di kartu KIP wajib diisi.');
         }
 
         const imageUrl = this.saveKipImage(file);
@@ -369,8 +233,18 @@ export class KipService {
         const created = await this.prisma.kipSubmission.create({
             data: {
                 userId,
-                nomorKip: finalNomorKip,
-                namaDiKartu: finalNamaDiKartu,
+                documentType: 'KIP',
+                nomorKip: finalNomorKartu,
+                namaDiKartu: finalNamaPemegang,
+                namaPemegang: finalNamaPemegang,
+                tanggalLahir: mergedStructured.tanggal_lahir || null,
+                nisn: mergedStructured.nisn || null,
+                jenisKelamin: mergedStructured.jenis_kelamin || null,
+                namaIbuWali: mergedStructured.nama_ibu_wali || null,
+                namaAyahWali: mergedStructured.nama_ayah_wali || null,
+                alamat: mergedStructured.alamat || null,
+                nomorKartu: finalNomorKartu,
+                extractedData: mergedStructured as any,
                 imageUrl,
                 ocrRawText: ocrRawText || null,
                 status: KipStatus.PENDING,
@@ -388,7 +262,34 @@ export class KipService {
             where: { userId },
             orderBy: { createdAt: 'desc' },
         });
-        return { items };
+        return {
+            items: items.map((item) => this.normalizeKipRecord(item)),
+        };
+    }
+
+    private normalizeKipRecord<T extends Record<string, any>>(item: T): T & { extractedData: KipExtractedData } {
+        const existingJson =
+            item.extractedData && typeof item.extractedData === 'object'
+                ? (item.extractedData as Record<string, any>)
+                : {};
+        const fallbackParsed = item.ocrRawText ? this.parseKipFields(item.ocrRawText, existingJson) : null;
+
+        const extractedData: KipExtractedData = {
+            nama_pemegang: item.namaPemegang || existingJson.nama_pemegang || item.namaDiKartu || fallbackParsed?.nama_pemegang || '',
+            tanggal_lahir: item.tanggalLahir || existingJson.tanggal_lahir || fallbackParsed?.tanggal_lahir || '',
+            nisn: item.nisn || existingJson.nisn || fallbackParsed?.nisn || '',
+            jenis_kelamin: item.jenisKelamin || existingJson.jenis_kelamin || fallbackParsed?.jenis_kelamin || '',
+            nama_ibu_wali: item.namaIbuWali || existingJson.nama_ibu_wali || fallbackParsed?.nama_ibu_wali || '',
+            nama_ayah_wali: item.namaAyahWali || existingJson.nama_ayah_wali || fallbackParsed?.nama_ayah_wali || '',
+            alamat: item.alamat || existingJson.alamat || fallbackParsed?.alamat || '',
+            nomor_kartu: item.nomorKartu || existingJson.nomor_kartu || item.nomorKip || fallbackParsed?.nomor_kartu || '',
+        };
+
+        return {
+            ...item,
+            documentType: item.documentType || 'KIP',
+            extractedData,
+        };
     }
 
     async deleteMySubmission(id: string, userId: string) {
@@ -426,7 +327,10 @@ export class KipService {
         if (searchTerm) {
             where.OR = [
                 { nomorKip: { contains: searchTerm, mode: 'insensitive' } },
+                { nomorKartu: { contains: searchTerm, mode: 'insensitive' } },
                 { namaDiKartu: { contains: searchTerm, mode: 'insensitive' } },
+                { namaPemegang: { contains: searchTerm, mode: 'insensitive' } },
+                { nisn: { contains: searchTerm, mode: 'insensitive' } },
                 { user: { nama: { contains: searchTerm, mode: 'insensitive' } } },
                 { user: { email: { contains: searchTerm, mode: 'insensitive' } } },
                 {
@@ -446,7 +350,7 @@ export class KipService {
             ];
         }
 
-        const items = await this.prisma.kipSubmission.findMany({
+        const rawItems = await this.prisma.kipSubmission.findMany({
             where,
             include: {
                 user: {
@@ -487,7 +391,7 @@ export class KipService {
         const total = pending + verified + rejected;
 
         return {
-            items,
+            items: rawItems.map((item) => this.normalizeKipRecord(item)),
             stats: { total, pending, verified, rejected },
         };
     }
@@ -495,8 +399,16 @@ export class KipService {
     async adminCreate(
         body: {
             userId: string;
-            nomorKip: string;
-            namaDiKartu: string;
+            nomorKip?: string;
+            namaDiKartu?: string;
+            nama_pemegang?: string;
+            tanggal_lahir?: string;
+            nisn?: string;
+            jenis_kelamin?: string;
+            nama_ibu_wali?: string;
+            nama_ayah_wali?: string;
+            alamat?: string;
+            nomor_kartu?: string;
             imageUrl?: string;
             ocrRawText?: string;
             status?: KipStatus;
@@ -504,8 +416,11 @@ export class KipService {
         },
         adminUser: any,
     ) {
-        if (!body.userId || !body.nomorKip || !body.namaDiKartu) {
-            throw new BadRequestException('userId, nomorKip, dan namaDiKartu wajib diisi.');
+        const nomorKartu = (body.nomor_kartu || body.nomorKip || '').trim();
+        const namaPemegang = (body.nama_pemegang || body.namaDiKartu || '').trim();
+
+        if (!body.userId || !nomorKartu || !namaPemegang) {
+            throw new BadRequestException('userId, nomor_kartu/nomorKip, dan nama_pemegang/namaDiKartu wajib diisi.');
         }
 
         const user = await this.prisma.user.findUnique({ where: { id: body.userId } });
@@ -513,11 +428,32 @@ export class KipService {
             throw new NotFoundException('Akun siswa tidak ditemukan.');
         }
 
+        const structured: KipExtractedData = {
+            nama_pemegang: namaPemegang,
+            tanggal_lahir: (body.tanggal_lahir || '').trim(),
+            nisn: (body.nisn || '').trim(),
+            jenis_kelamin: (body.jenis_kelamin || '').trim(),
+            nama_ibu_wali: (body.nama_ibu_wali || '').trim(),
+            nama_ayah_wali: (body.nama_ayah_wali || '').trim(),
+            alamat: (body.alamat || '').trim(),
+            nomor_kartu: nomorKartu,
+        };
+
         const created = await this.prisma.kipSubmission.create({
             data: {
                 userId: body.userId,
-                nomorKip: body.nomorKip.trim(),
-                namaDiKartu: body.namaDiKartu.trim(),
+                documentType: 'KIP',
+                nomorKip: nomorKartu,
+                namaDiKartu: namaPemegang,
+                namaPemegang,
+                tanggalLahir: structured.tanggal_lahir || null,
+                nisn: structured.nisn || null,
+                jenisKelamin: structured.jenis_kelamin || null,
+                namaIbuWali: structured.nama_ibu_wali || null,
+                namaAyahWali: structured.nama_ayah_wali || null,
+                alamat: structured.alamat || null,
+                nomorKartu,
+                extractedData: structured as any,
                 imageUrl: body.imageUrl || '/logo.png',
                 ocrRawText: body.ocrRawText || null,
                 status: body.status || KipStatus.PENDING,
@@ -540,6 +476,14 @@ export class KipService {
         body: {
             nomorKip?: string;
             namaDiKartu?: string;
+            nama_pemegang?: string;
+            tanggal_lahir?: string;
+            nisn?: string;
+            jenis_kelamin?: string;
+            nama_ibu_wali?: string;
+            nama_ayah_wali?: string;
+            alamat?: string;
+            nomor_kartu?: string;
             status?: KipStatus;
             catatanAdmin?: string;
         },
@@ -553,17 +497,56 @@ export class KipService {
             throw new NotFoundException('Data pengajuan KIP tidak ditemukan.');
         }
 
+        const existingNormalized = this.normalizeKipRecord(existing).extractedData;
+
         const nextStatus =
             body.status && ['PENDING', 'VERIFIED', 'REJECTED'].includes(body.status)
                 ? body.status
                 : existing.status;
 
+        const nextNomorKartu =
+            body.nomor_kartu !== undefined
+                ? body.nomor_kartu.trim()
+                : body.nomorKip !== undefined
+                    ? body.nomorKip.trim()
+                    : existingNormalized.nomor_kartu || existing.nomorKip;
+
+        const nextNamaPemegang =
+            body.nama_pemegang !== undefined
+                ? body.nama_pemegang.trim()
+                : body.namaDiKartu !== undefined
+                    ? body.namaDiKartu.trim()
+                    : existingNormalized.nama_pemegang || existing.namaDiKartu;
+
+        const nextStructured: KipExtractedData = {
+            nama_pemegang: nextNamaPemegang,
+            tanggal_lahir:
+                body.tanggal_lahir !== undefined ? body.tanggal_lahir.trim() : existingNormalized.tanggal_lahir,
+            nisn: body.nisn !== undefined ? body.nisn.trim() : existingNormalized.nisn,
+            jenis_kelamin:
+                body.jenis_kelamin !== undefined ? body.jenis_kelamin.trim() : existingNormalized.jenis_kelamin,
+            nama_ibu_wali:
+                body.nama_ibu_wali !== undefined ? body.nama_ibu_wali.trim() : existingNormalized.nama_ibu_wali,
+            nama_ayah_wali:
+                body.nama_ayah_wali !== undefined ? body.nama_ayah_wali.trim() : existingNormalized.nama_ayah_wali,
+            alamat: body.alamat !== undefined ? body.alamat.trim() : existingNormalized.alamat,
+            nomor_kartu: nextNomorKartu,
+        };
+
         const updated = await this.prisma.kipSubmission.update({
             where: { id },
             data: {
-                nomorKip: body.nomorKip !== undefined ? body.nomorKip.trim() : existing.nomorKip,
-                namaDiKartu:
-                    body.namaDiKartu !== undefined ? body.namaDiKartu.trim() : existing.namaDiKartu,
+                nomorKip: nextNomorKartu,
+                namaDiKartu: nextNamaPemegang,
+                namaPemegang: nextNamaPemegang,
+                tanggalLahir: nextStructured.tanggal_lahir || null,
+                nisn: nextStructured.nisn || null,
+                jenisKelamin: nextStructured.jenis_kelamin || null,
+                namaIbuWali: nextStructured.nama_ibu_wali || null,
+                namaAyahWali: nextStructured.nama_ayah_wali || null,
+                alamat: nextStructured.alamat || null,
+                nomorKartu: nextNomorKartu,
+                extractedData: nextStructured as any,
                 status: nextStatus,
                 catatanAdmin:
                     body.catatanAdmin !== undefined ? body.catatanAdmin : existing.catatanAdmin,

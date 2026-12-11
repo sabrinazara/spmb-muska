@@ -234,8 +234,8 @@ export default function RegisterPage() {
                             {/* Form Input Register */}
                             <form onSubmit={handleRegister} className="space-y-3.5">
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                                        Nama Lengkap Sesuai Ijazah
+                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                        Nama Lengkap
                                     </label>
                                     <div className="relative">
                                         <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -247,7 +247,7 @@ export default function RegisterPage() {
                                             required
                                             value={formData.namaLengkap}
                                             onChange={handleChange}
-                                            placeholder="Contoh: Muhammad Faiz Nizar"
+                                            placeholder="Contoh: Faiz Nizar Nuaim"
                                             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition text-sm font-medium"
                                         />
                                     </div>
@@ -255,7 +255,7 @@ export default function RegisterPage() {
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                     <div>
-                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                                             Alamat Email
                                         </label>
                                         <div className="relative">
@@ -275,7 +275,7 @@ export default function RegisterPage() {
                                     </div>
 
                                     <div>
-                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                                             Kata Sandi
                                         </label>
                                         <div className="relative">
@@ -310,7 +310,7 @@ export default function RegisterPage() {
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                     <div>
-                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                                             NIK (16 Digit KTP/KK)
                                         </label>
                                         <div className="relative">
@@ -331,7 +331,7 @@ export default function RegisterPage() {
                                     </div>
 
                                     <div>
-                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                                             NISN (10 Digit Resmi)
                                         </label>
                                         <div className="relative">
@@ -353,7 +353,7 @@ export default function RegisterPage() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300    mb-1">
                                         Pilihan Program Keahlian (8 Jurusan)
                                     </label>
                                     <div className="relative">

@@ -199,17 +199,17 @@ export default function StatusPendaftaranPage() {
                     <div className="space-y-2">
                         <div className="inline-flex items-center gap-2">
                             {isVerified ? (
-                                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-emerald-600 text-white shadow-xs">
+                                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-xs">
                                     <CheckCircle2 className="w-3.5 h-3.5" />
                                     <span>Terverifikasi (Lolos Seleksi Berkas)</span>
                                 </span>
                             ) : isRejected ? (
-                                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-rose-600 text-white shadow-xs">
+                                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold bg-rose-600 text-white shadow-xs">
                                     <AlertCircle className="w-3.5 h-3.5" />
                                     <span>Perlu Perbaikan / Ditolak</span>
                                 </span>
                             ) : (
-                                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-amber-500 text-white shadow-xs">
+                                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold bg-amber-500 text-white shadow-xs">
                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                     <span>Menunggu Verifikasi Panitia</span>
                                 </span>
@@ -218,7 +218,7 @@ export default function StatusPendaftaranPage() {
 
                         <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                             {isVerified
-                                ? 'Selamat! Seluruh Berkas Anda Dinyatakan Sah'
+                                ? 'Selamat! Anda Lulus Pemberkasan  '
                                 : isRejected
                                 ? 'Mohon Periksa dan Unggah Ulang Berkas Anda'
                                 : 'Dokumen Anda Sedang Dalam Tahap Pemeriksaan'}

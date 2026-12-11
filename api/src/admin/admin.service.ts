@@ -1,5 +1,11 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+    isNoOcrDocumentType,
+    normalizeDocumentType,
+    parseDocumentByType,
+    sanitizeExtractedDataForType,
+} from '../dokumen/document-ocr.schema';
 
 @Injectable()
 export class AdminService {
@@ -290,7 +296,7 @@ export class AdminService {
     }
 
     /**
-     * Mengambil detail lengkap satu pendaftar termasuk dokumen & hasil OCR
+     * Mengambil detail lengkap satu pendaftar termasuk dokumen, KIP & hasil OCR terstruktur per jenis dokumen
      */
     async getPendaftarDetail(id: string) {
         const pendaftaran = await this.prisma.pendaftaran.findUnique({
@@ -307,7 +313,76 @@ export class AdminService {
             throw new NotFoundException(`Data pendaftar dengan ID ${id} tidak ditemukan`);
         }
 
-        return pendaftaran;
+        const kipSubmissionsRaw = await this.prisma.kipSubmission.findMany({
+            where: { userId: pendaftaran.userId },
+            orderBy: { createdAt: 'desc' },
+        });
+
+        const formattedDokumen = (pendaftaran.dokumen || []).map((doc) => {
+            const canonicalType = normalizeDocumentType(doc.documentType || doc.jenisDokumen);
+            const isPasFoto = isNoOcrDocumentType(canonicalType);
+
+            let legacyObj: Record<string, any> = {};
+            if (doc.hasiltEkstraksi) {
+                try {
+                    const parsedJson = JSON.parse(doc.hasiltEkstraksi);
+                    if (parsedJson && typeof parsedJson === 'object') {
+                        legacyObj = parsedJson;
+                    }
+                } catch {
+                    legacyObj = { text: doc.hasiltEkstraksi };
+                }
+            }
+
+            const rawText = doc.ocrRawText || (typeof legacyObj.text === 'string' ? legacyObj.text : '') || '';
+            const storedExtracted =
+                doc.extractedData && typeof doc.extractedData === 'object'
+                    ? (doc.extractedData as Record<string, any>)
+                    : legacyObj.extractedData || legacyObj.parsed || null;
+
+            const extractedData = isPasFoto
+                ? null
+                : storedExtracted
+                    ? sanitizeExtractedDataForType(canonicalType, storedExtracted)
+                    : parseDocumentByType(canonicalType, rawText, null, pendaftaran.nik);
+
+            return {
+                ...doc,
+                documentType: canonicalType,
+                ocrRawText: isPasFoto ? null : (rawText || null),
+                extractedData,
+                catatanVerifikasi: doc.catatanVerifikasi || pendaftaran.catatanVerifikasi || null,
+            };
+        });
+
+        const formattedKip = kipSubmissionsRaw.map((kip) => {
+            const existingJson =
+                kip.extractedData && typeof kip.extractedData === 'object'
+                    ? (kip.extractedData as Record<string, any>)
+                    : {};
+            const extractedData = sanitizeExtractedDataForType('KIP', {
+                nama_pemegang: kip.namaPemegang || existingJson.nama_pemegang || kip.namaDiKartu,
+                tanggal_lahir: kip.tanggalLahir || existingJson.tanggal_lahir,
+                nisn: kip.nisn || existingJson.nisn,
+                jenis_kelamin: kip.jenisKelamin || existingJson.jenis_kelamin,
+                nama_ibu_wali: kip.namaIbuWali || existingJson.nama_ibu_wali,
+                nama_ayah_wali: kip.namaAyahWali || existingJson.nama_ayah_wali,
+                alamat: kip.alamat || existingJson.alamat,
+                nomor_kartu: kip.nomorKartu || existingJson.nomor_kartu || kip.nomorKip,
+            });
+
+            return {
+                ...kip,
+                documentType: 'KIP',
+                extractedData,
+            };
+        });
+
+        return {
+            ...pendaftaran,
+            dokumen: formattedDokumen,
+            kipSubmissions: formattedKip,
+        };
     }
 
     /**
@@ -328,11 +403,14 @@ export class AdminService {
             throw new NotFoundException('Data pendaftaran tidak ditemukan');
         }
 
-        // Update dokumen berstatus sama jika status valid
+        // Update dokumen berstatus & catatan sama
         if (pendaftaran.dokumen.length > 0) {
             await this.prisma.dokumen.updateMany({
                 where: { pendaftaranId: id },
-                data: { status }
+                data: {
+                    status,
+                    catatanVerifikasi: catatanVerifikasi || null,
+                }
             });
         }
 

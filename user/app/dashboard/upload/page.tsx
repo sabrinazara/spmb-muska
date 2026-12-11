@@ -30,13 +30,16 @@ import { compressImageFile, formatFileSize } from '@/lib/imageCompression';
 interface DokumenItem {
     id: string;
     jenisDokumen: string;
+    documentType?: string;
     fileUrl: string;
     status: 'PENDING' | 'VALID' | 'INVALID';
     createdAt: string;
     hasiltEkstraksi?: string;
+    extractedData?: Record<string, string | undefined>;
 }
 
 interface ParsedOcrData {
+    // KK
     nik?: string;
     nama?: string;
     tempat_tanggal_lahir?: string;
@@ -48,6 +51,24 @@ interface ParsedOcrData {
     agama?: string;
     pekerjaan?: string;
     no_kk?: string;
+
+    // Kartu Pelajar
+    nis_nisn?: string;
+
+    // SKL / Ijazah SMP
+    nomor_ijazah_nasional?: string;
+    nama_satuan_pendidikan?: string;
+    npsn?: string;
+    nama_lengkap?: string;
+    nisn?: string;
+    pernyataan_kelulusan?: string;
+    tempat_tanggal_penerbitan?: string;
+
+    // Akta Kelahiran
+    status_kewarganegaraan?: string;
+    nama_orang_tua?: string;
+
+    [key: string]: string | undefined;
 }
 
 export default function UploadDokumenPage() {
@@ -144,10 +165,34 @@ export default function UploadDokumenPage() {
         };
     }, [previewUrl]);
 
+    const handleSelectJenisDokumen = (newKey: string) => {
+        if (newKey === jenisDokumen) return;
+        setJenisDokumen(newKey);
+        setFile(null);
+        setPreviewUrl(null);
+        setCompressionInfo(null);
+        setCaptureSource('FILE');
+        setScanningOcr(false);
+        setOcrScanned(false);
+        setShowFieldErrors(false);
+        setExtractedText('');
+        setConfirmedNik('');
+        setParsedFields({});
+        setAlert(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        if (nativeCameraInputRef.current) nativeCameraInputRef.current.value = '';
+    };
+
     const executeOcrScan = async (
         targetFile?: File | null,
         sourceOverride?: 'CAMERA' | 'FILE',
     ) => {
+        if (jenisDokumen === 'PAS_FOTO') {
+            setScanningOcr(false);
+            setOcrScanned(true);
+            return;
+        }
+
         const fileToScan = targetFile || file;
         if (!fileToScan) {
             setAlert({ type: 'error', text: 'Pilih file atau ambil foto dokumen terlebih dahulu.' });
@@ -163,6 +208,8 @@ export default function UploadDokumenPage() {
         const formData = new FormData();
         formData.append('file', fileToScan);
         formData.append('captureSource', sourceToUse);
+        formData.append('documentType', jenisDokumen);
+        formData.append('jenisDokumen', jenisDokumen);
         if (studentNik) {
             formData.append('studentNik', studentNik);
         }
@@ -180,39 +227,73 @@ export default function UploadDokumenPage() {
 
             if (res.ok) {
                 const rawText = result.text || '';
-                const rawParsed = result.parsed || result.parsedData || {};
+                const rawParsed = result.extractedData || result.parsed || result.parsedData || {};
                 const detectedNik = result.detectedNik || rawParsed.nik || studentNik || '';
 
-                const normalizedFields: ParsedOcrData = {
-                    nik: detectedNik,
-                    nama: rawParsed.nama && rawParsed.nama !== '-' ? rawParsed.nama : '',
-                    tempat_tanggal_lahir: rawParsed.tempat_tanggal_lahir && rawParsed.tempat_tanggal_lahir !== '-'
-                        ? rawParsed.tempat_tanggal_lahir
-                        : [rawParsed.tempat_lahir, rawParsed.tanggal_lahir].filter((v: string | undefined) => v && v !== '-').join(', '),
-                    jenis_kelamin: rawParsed.jenis_kelamin && rawParsed.jenis_kelamin !== '-' ? rawParsed.jenis_kelamin : '',
-                    alamat: rawParsed.alamat && rawParsed.alamat !== '-' ? rawParsed.alamat : '',
-                    rt_rw: rawParsed.rt_rw && rawParsed.rt_rw !== '-' ? rawParsed.rt_rw : '',
-                    kel_desa: rawParsed.kel_desa && rawParsed.kel_desa !== '-' ? rawParsed.kel_desa : '',
-                    kecamatan: rawParsed.kecamatan && rawParsed.kecamatan !== '-' ? rawParsed.kecamatan : '',
-                    agama: rawParsed.agama && rawParsed.agama !== '-' ? rawParsed.agama : '',
-                    pekerjaan: rawParsed.pekerjaan && rawParsed.pekerjaan !== '-' ? rawParsed.pekerjaan : 'PELAJAR / MAHASISWA',
-                    no_kk: rawParsed.no_kk && rawParsed.no_kk !== '-' ? rawParsed.no_kk : (rawParsed.nomor_kk && rawParsed.nomor_kk !== '-' ? rawParsed.nomor_kk : ''),
-                };
+                let normalizedFields: ParsedOcrData = {};
+
+                if (jenisDokumen === 'KIA_KARTU_PELAJAR') {
+                    normalizedFields = {
+                        nama: rawParsed.nama && rawParsed.nama !== '-' ? rawParsed.nama : '',
+                        tempat_tanggal_lahir: rawParsed.tempat_tanggal_lahir && rawParsed.tempat_tanggal_lahir !== '-' ? rawParsed.tempat_tanggal_lahir : '',
+                        jenis_kelamin: rawParsed.jenis_kelamin && rawParsed.jenis_kelamin !== '-' ? rawParsed.jenis_kelamin : '',
+                        alamat: rawParsed.alamat && rawParsed.alamat !== '-' ? rawParsed.alamat : '',
+                        nis_nisn: rawParsed.nis_nisn && rawParsed.nis_nisn !== '-' ? rawParsed.nis_nisn : '',
+                    };
+                } else if (jenisDokumen === 'SKL_IJAZAH') {
+                    normalizedFields = {
+                        nomor_ijazah_nasional: rawParsed.nomor_ijazah_nasional && rawParsed.nomor_ijazah_nasional !== '-' ? rawParsed.nomor_ijazah_nasional : '',
+                        nama_satuan_pendidikan: rawParsed.nama_satuan_pendidikan && rawParsed.nama_satuan_pendidikan !== '-' ? rawParsed.nama_satuan_pendidikan : '',
+                        npsn: rawParsed.npsn && rawParsed.npsn !== '-' ? rawParsed.npsn : '',
+                        nama_lengkap: rawParsed.nama_lengkap && rawParsed.nama_lengkap !== '-' ? rawParsed.nama_lengkap : (rawParsed.nama || ''),
+                        tempat_tanggal_lahir: rawParsed.tempat_tanggal_lahir && rawParsed.tempat_tanggal_lahir !== '-' ? rawParsed.tempat_tanggal_lahir : '',
+                        nisn: rawParsed.nisn && rawParsed.nisn !== '-' ? rawParsed.nisn : '',
+                        pernyataan_kelulusan: rawParsed.pernyataan_kelulusan && rawParsed.pernyataan_kelulusan !== '-' ? rawParsed.pernyataan_kelulusan : 'LULUS',
+                        tempat_tanggal_penerbitan: rawParsed.tempat_tanggal_penerbitan && rawParsed.tempat_tanggal_penerbitan !== '-' ? rawParsed.tempat_tanggal_penerbitan : '',
+                    };
+                } else if (jenisDokumen === 'AKTA') {
+                    normalizedFields = {
+                        nama_lengkap: rawParsed.nama_lengkap && rawParsed.nama_lengkap !== '-' ? rawParsed.nama_lengkap : (rawParsed.nama || ''),
+                        tempat_tanggal_lahir: rawParsed.tempat_tanggal_lahir && rawParsed.tempat_tanggal_lahir !== '-' ? rawParsed.tempat_tanggal_lahir : '',
+                        jenis_kelamin: rawParsed.jenis_kelamin && rawParsed.jenis_kelamin !== '-' ? rawParsed.jenis_kelamin : '',
+                        status_kewarganegaraan: rawParsed.status_kewarganegaraan && rawParsed.status_kewarganegaraan !== '-' ? rawParsed.status_kewarganegaraan : 'WNI',
+                        nik: rawParsed.nik && rawParsed.nik !== '-' ? rawParsed.nik : detectedNik,
+                        nama_orang_tua: rawParsed.nama_orang_tua && rawParsed.nama_orang_tua !== '-' ? rawParsed.nama_orang_tua : '',
+                    };
+                    setConfirmedNik(normalizedFields.nik || detectedNik);
+                } else {
+                    // Default KK
+                    normalizedFields = {
+                        nik: detectedNik,
+                        nama: rawParsed.nama && rawParsed.nama !== '-' ? rawParsed.nama : '',
+                        tempat_tanggal_lahir: rawParsed.tempat_tanggal_lahir && rawParsed.tempat_tanggal_lahir !== '-'
+                            ? rawParsed.tempat_tanggal_lahir
+                            : [rawParsed.tempat_lahir, rawParsed.tanggal_lahir].filter((v: string | undefined) => v && v !== '-').join(', '),
+                        jenis_kelamin: rawParsed.jenis_kelamin && rawParsed.jenis_kelamin !== '-' ? rawParsed.jenis_kelamin : '',
+                        alamat: rawParsed.alamat && rawParsed.alamat !== '-' ? rawParsed.alamat : '',
+                        rt_rw: rawParsed.rt_rw && rawParsed.rt_rw !== '-' ? rawParsed.rt_rw : '',
+                        kel_desa: rawParsed.kel_desa && rawParsed.kel_desa !== '-' ? rawParsed.kel_desa : '',
+                        kecamatan: rawParsed.kecamatan && rawParsed.kecamatan !== '-' ? rawParsed.kecamatan : '',
+                        agama: rawParsed.agama && rawParsed.agama !== '-' ? rawParsed.agama : '',
+                        pekerjaan: rawParsed.pekerjaan && rawParsed.pekerjaan !== '-' ? rawParsed.pekerjaan : 'PELAJAR / MAHASISWA',
+                        no_kk: rawParsed.no_kk && rawParsed.no_kk !== '-' ? rawParsed.no_kk : (rawParsed.nomor_kk && rawParsed.nomor_kk !== '-' ? rawParsed.nomor_kk : ''),
+                    };
+                    setConfirmedNik(detectedNik);
+                }
 
                 setExtractedText(rawText);
-                setConfirmedNik(detectedNik);
                 setParsedFields(normalizedFields);
                 setOcrScanned(true);
 
-                if (result.ocrStatus === 'OFFLINE' || !rawText.trim()) {
+                if (result.ocrStatus === 'OFFLINE' || (!rawText.trim() && Object.values(normalizedFields).every((v) => !v))) {
                     setAlert({
                         type: 'warning',
-                        text: 'Pemindaian AI OCR belum menemukan teks yang jelas (atau engine AI sedang bersiap). Silakan periksa atau lengkapi data pada formulir di bawah secara manual sebelum menyimpan.',
+                        text: 'Pemindaian AI OCR belum menemukan teks yang jelas. Silakan periksa atau lengkapi data pada formulir di bawah secara manual sebelum menyimpan.',
                     });
                 } else {
                     setAlert({
                         type: 'success',
-                        text: 'Ekstraksi AI OCR selesai! Silakan periksa dan koreksi data hasil ekstraksi di formulir sebelum menyimpan.',
+                        text: 'Ekstraksi AI OCR selesai! Nilai form berhasil terisi otomatis sesuai jenis dokumen. Silakan periksa atau koreksi sebelum menyimpan.',
                     });
                 }
             } else {
@@ -223,8 +304,6 @@ export default function UploadDokumenPage() {
             }
         } catch {
             setOcrScanned(true);
-            setConfirmedNik((prev) => prev || studentNik || '');
-            setParsedFields((prev) => ({ ...prev, nik: prev.nik || studentNik || '' }));
             setAlert({
                 type: 'warning',
                 text: 'Koneksi ke layanan AI OCR sedang terkendala. Anda tetap dapat melengkapi data pada formulir secara manual lalu menyimpan berkas.',
@@ -284,6 +363,16 @@ export default function UploadDokumenPage() {
             });
             setPreviewUrl(URL.createObjectURL(compressed.file));
 
+            if (jenisDokumen === 'PAS_FOTO') {
+                // Pas Foto tidak membutuhkan pemrosesan OCR
+                setOcrScanned(true);
+                setAlert({
+                    type: 'success',
+                    text: 'Pas foto resmi berhasil dimuat. Berkas Pas Foto tidak memerlukan pemindaian OCR. Silakan periksa foto lalu klik "Simpan".',
+                });
+                return;
+            }
+
             // Jalankan ekstraksi AI OCR otomatis segera setelah kompresi selesai
             await executeOcrScan(compressed.file, source);
         } catch (err: unknown) {
@@ -342,10 +431,49 @@ export default function UploadDokumenPage() {
             missing.push('Foto / Scan Dokumen belum dipilih atau diambil');
             return missing;
         }
+
+        // Pas Foto hanya perlu file gambar resmi tanpa kolom OCR
+        if (jenisDokumen === 'PAS_FOTO') {
+            return missing;
+        }
+
         if (!ocrScanned) {
             missing.push('Pemindaian AI OCR & pengisian form data dokumen belum dijalankan (klik "Jalankan Ekstraksi")');
             return missing;
         }
+
+        if (jenisDokumen === 'KIA_KARTU_PELAJAR') {
+            if (!parsedFields.nama?.trim()) missing.push('Nama (Kartu Pelajar)');
+            if (!parsedFields.tempat_tanggal_lahir?.trim()) missing.push('Tempat, Tanggal Lahir');
+            if (!parsedFields.jenis_kelamin?.trim()) missing.push('Jenis Kelamin');
+            if (!parsedFields.alamat?.trim()) missing.push('Alamat');
+            if (!parsedFields.nis_nisn?.trim()) missing.push('NIS / NISN');
+            return missing;
+        }
+
+        if (jenisDokumen === 'SKL_IJAZAH') {
+            if (!parsedFields.nomor_ijazah_nasional?.trim()) missing.push('Nomor Ijazah Nasional / NIN');
+            if (!parsedFields.nama_satuan_pendidikan?.trim()) missing.push('Nama Satuan Pendidikan (SMP/MTs)');
+            if (!parsedFields.npsn?.trim()) missing.push('NPSN');
+            if (!parsedFields.nama_lengkap?.trim()) missing.push('Nama Lengkap Siswa');
+            if (!parsedFields.tempat_tanggal_lahir?.trim()) missing.push('Tempat dan Tanggal Lahir');
+            if (!parsedFields.nisn?.trim()) missing.push('NISN');
+            if (!parsedFields.pernyataan_kelulusan?.trim()) missing.push('Pernyataan Kelulusan');
+            if (!parsedFields.tempat_tanggal_penerbitan?.trim()) missing.push('Tempat, Tanggal Penerbitan');
+            return missing;
+        }
+
+        if (jenisDokumen === 'AKTA') {
+            if (!parsedFields.nama_lengkap?.trim()) missing.push('Nama Lengkap Anak');
+            if (!parsedFields.tempat_tanggal_lahir?.trim()) missing.push('Tempat dan Tanggal Lahir');
+            if (!parsedFields.jenis_kelamin?.trim()) missing.push('Jenis Kelamin');
+            if (!parsedFields.status_kewarganegaraan?.trim()) missing.push('Status Kewarganegaraan');
+            if (!parsedFields.nik?.trim() || parsedFields.nik.trim().length !== 16) missing.push('NIK Anak (wajib 16 digit)');
+            if (!parsedFields.nama_orang_tua?.trim()) missing.push('Nama Orang Tua (Ayah / Ibu)');
+            return missing;
+        }
+
+        // Default KK
         if (confirmedNik.trim().length !== 16) {
             missing.push('NIK (wajib 16 digit)');
         }
@@ -385,8 +513,9 @@ export default function UploadDokumenPage() {
         const formData = new FormData();
         formData.append('file', file);
         formData.append('jenisDokumen', jenisDokumen);
+        formData.append('documentType', jenisDokumen);
         formData.append('captureSource', captureSource);
-        formData.append('confirmedNik', confirmedNik);
+        formData.append('confirmedNik', confirmedNik || parsedFields.nik || studentNik);
         formData.append('confirmedText', extractedText);
         formData.append('confirmedParsedData', JSON.stringify(parsedFields));
         formData.append('parsedData', JSON.stringify(parsedFields));
@@ -571,7 +700,7 @@ export default function UploadDokumenPage() {
                 <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                            Checklist Berkas Wajib (Semua Pilihan Dropdown)
+                            Berkas Wajib
                         </div>
                         <span
                             className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${hasAllDropdownDocs
@@ -592,7 +721,7 @@ export default function UploadDokumenPage() {
                                 <button
                                     key={item.key}
                                     type="button"
-                                    onClick={() => setJenisDokumen(item.key)}
+                                    onClick={() => handleSelectJenisDokumen(item.key)}
                                     className={`text-left p-2.5 rounded-xl border transition flex items-center gap-2 cursor-pointer ${isSelected
                                             ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 ring-2 ring-emerald-500/20'
                                             : isUploaded
@@ -639,7 +768,7 @@ export default function UploadDokumenPage() {
                         <div className="relative">
                             <select
                                 value={jenisDokumen}
-                                onChange={(e) => setJenisDokumen(e.target.value)}
+                                onChange={(e) => handleSelectJenisDokumen(e.target.value)}
                                 className="w-full px-3.5 sm:px-4 py-3 sm:py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium text-slate-900 dark:text-white appearance-none truncate focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition"
                             >
                                 {REQUIRED_DOKUMEN_TYPES.map((item) => {
@@ -688,7 +817,7 @@ export default function UploadDokumenPage() {
                                 className="w-full px-4 py-3 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm sm:text-sm font-bold shadow-sm inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 sm:order-2"
                             >
                                 <Camera className="w-4 h-4 shrink-0" />
-                                <span>Ambil Foto dengan Kamera</span>
+                                <span>Ambil Foto</span>
                             </button>
 
                             {/* Tombol Upload File Biasa */}
@@ -699,7 +828,7 @@ export default function UploadDokumenPage() {
                                 className="w-full px-4 py-3 sm:py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 sm:order-1"
                             >
                                 <FolderOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                <span>Upload File Biasa</span>
+                                <span>Upload File</span>
                             </button>
                         </div>
 
@@ -775,24 +904,26 @@ export default function UploadDokumenPage() {
                                     </button>
                                 )}
 
-                                <button
-                                    type="button"
-                                    onClick={handleRunOcr}
-                                    disabled={scanningOcr}
-                                    className="px-4 sm:px-5 py-3 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                                >
-                                    {scanningOcr ? (
-                                        <>
-                                            <Loader2 className="w-4 h-4 animate-spin text-amber-300 shrink-0" />
-                                            <span>AI Memindai OCR...</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-                                            <span>{ocrScanned ? 'Pindai Ulang OCR' : 'Jalankan Ekstraksi'}</span>
-                                        </>
-                                    )}
-                                </button>
+                                {jenisDokumen !== 'PAS_FOTO' && (
+                                    <button
+                                        type="button"
+                                        onClick={handleRunOcr}
+                                        disabled={scanningOcr}
+                                        className="px-4 sm:px-5 py-3 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                                    >
+                                        {scanningOcr ? (
+                                            <>
+                                                <Loader2 className="w-4 h-4 animate-spin text-amber-300 shrink-0" />
+                                                <span>AI Memindai OCR...</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Sparkles className="w-4 h-4 text-white shrink-0" />
+                                                <span>{ocrScanned ? 'Pindai Ulang' : 'Jalankan Ekstraksi'}</span>
+                                            </>
+                                        )}
+                                    </button>
+                                )}
                             </div>
                         </div>
 
@@ -802,212 +933,487 @@ export default function UploadDokumenPage() {
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                     <div className="min-w-0">
                                         <div className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                                            <span>Seluruh Data Hasil Ekstraksi AI OCR</span>
-                                            <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
-                                                Lengkap
+                                            <span>
+                                                {jenisDokumen === 'PAS_FOTO' ? 'Informasi Pas Foto Resmi' : `Data Hasil Ekstraksi (${REQUIRED_DOKUMEN_TYPES.find(d => d.key === jenisDokumen)?.shortLabel})`}
                                             </span>
                                         </div>
                                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                                            Semua teks dan data identitas yang berhasil dibaca. Anda dapat mengoreksi sebelum konfirmasi simpan.
+                                            {jenisDokumen === 'PAS_FOTO'
+                                                ? 'Pas foto formal akan digunakan untuk kartu ujian dan buku induk pendaftaran.'
+                                                : 'Seluruh kolom form otomatis terisi dari hasil OCR. Anda dapat mengoreksi sebelum menyimpan.'}
                                         </p>
                                     </div>
-                                    <span className="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-full">
-                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                        <span>Ekstraksi Sukses</span>
-                                    </span>
                                 </div>
 
-                                {/* STRUCTURED IDENTITY FIELDS GRID */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-3.5 sm:p-5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
-                                    {/* NIK */}
-                                    <div className="sm:col-span-2 lg:col-span-1 min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            NIK (16 Digit) *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            maxLength={16}
-                                            value={confirmedNik}
-                                            onChange={(e) => handleParsedFieldChange('nik', e.target.value)}
-                                            placeholder="16 Digit NIK"
-                                            className={getFieldClass(confirmedNik.trim().length !== 16, 'font-mono font-bold')}
-                                        />
-                                        <div className="text-[10px] text-slate-500 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                                            <span>Akun: {studentNik || '-'}</span>
-                                            {confirmedNik && confirmedNik === studentNik ? (
-                                                <span className="text-emerald-600 font-bold inline-flex items-center gap-0.5">
-                                                    <Check className="w-3 h-3" /> Cocok
-                                                </span>
-                                            ) : (
-                                                <span className="text-amber-600 font-semibold">(Wajib 16 digit)</span>
-                                            )}
+                                {jenisDokumen === 'PAS_FOTO' ? (
+                                    <div className="p-4 sm:p-5 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 text-xs text-blue-900 dark:text-blue-300 space-y-2">
+                                        <div className="flex items-center gap-2 font-bold text-sm">
+                                            <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                                            <span>Pas Foto Resmi Calon Siswa (Tanpa OCR)</span>
                                         </div>
+                                        <p className="leading-relaxed">
+                                            Berkas <strong>Pas Foto 3x4</strong> tidak memerlukan pemindaian teks OCR. Pastikan foto formal berbusana seragam sekolah asal atau pakaian rapi berlatar belakang polos. Silakan periksa hasil pratinjau lalu klik <strong>&quot;Simpan&quot;</strong> di bawah.
+                                        </p>
                                     </div>
+                                ) : (
+                                    /* STRUCTURED IDENTITY FIELDS GRID PER DOCUMENT TYPE */
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-3.5 sm:p-5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+                                        {/* Dynamic Form Render depending on Document Type */}
+                                        {jenisDokumen === 'KIA_KARTU_PELAJAR' && (
+                                            <>
+                                                {/* Kartu Pelajar: Nama, Tempat Tgl Lahir, Jenis Kelamin, Alamat, NIS/NISN */}
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Nama Lengkap (Kartu Pelajar) *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.nama || ''}
+                                                        onChange={(e) => handleParsedFieldChange('nama', e.target.value)}
+                                                        placeholder="Nama pada kartu"
+                                                        className={getFieldClass(!parsedFields.nama?.trim(), 'font-medium')}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Tempat, Tanggal Lahir *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.tempat_tanggal_lahir || ''}
+                                                        onChange={(e) => handleParsedFieldChange('tempat_tanggal_lahir', e.target.value)}
+                                                        placeholder="Tempat, DD-MM-YYYY"
+                                                        className={getFieldClass(!parsedFields.tempat_tanggal_lahir?.trim())}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Jenis Kelamin *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.jenis_kelamin || ''}
+                                                        onChange={(e) => handleParsedFieldChange('jenis_kelamin', e.target.value)}
+                                                        placeholder="Laki-laki / Perempuan"
+                                                        className={getFieldClass(!parsedFields.jenis_kelamin?.trim())}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        NIS / NISN *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.nis_nisn || ''}
+                                                        onChange={(e) => handleParsedFieldChange('nis_nisn', e.target.value)}
+                                                        placeholder="Nomor NIS atau NISN"
+                                                        className={getFieldClass(!parsedFields.nis_nisn?.trim(), 'font-mono')}
+                                                    />
+                                                </div>
+                                                <div className="sm:col-span-2 min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Alamat Tempat Tinggal *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.alamat || ''}
+                                                        onChange={(e) => handleParsedFieldChange('alamat', e.target.value)}
+                                                        placeholder="Alamat lengkap"
+                                                        className={getFieldClass(!parsedFields.alamat?.trim())}
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
 
-                                    {/* Nama */}
-                                    <div className="min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Nama Lengkap *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={parsedFields.nama || ''}
-                                            onChange={(e) => handleParsedFieldChange('nama', e.target.value)}
-                                            placeholder="Nama lengkap di berkas"
-                                            className={getFieldClass(!parsedFields.nama?.trim(), 'font-medium')}
+                                        {jenisDokumen === 'SKL_IJAZAH' && (
+                                            <>
+                                                {/* SKL / Ijazah: NIN, Nama Satuan Pendidikan, NPSN, Nama Lengkap, Tgl Lahir, NISN, Kelulusan, Tgl Penerbitan */}
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Nomor Ijazah Nasional (NIN) *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.nomor_ijazah_nasional || ''}
+                                                        onChange={(e) => handleParsedFieldChange('nomor_ijazah_nasional', e.target.value)}
+                                                        placeholder="DN-XX/XX/XXXXXXX"
+                                                        className={getFieldClass(!parsedFields.nomor_ijazah_nasional?.trim(), 'font-mono')}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Nama Satuan Pendidikan *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.nama_satuan_pendidikan || ''}
+                                                        onChange={(e) => handleParsedFieldChange('nama_satuan_pendidikan', e.target.value)}
+                                                        placeholder="SMP / MTs asal"
+                                                        className={getFieldClass(!parsedFields.nama_satuan_pendidikan?.trim())}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        NPSN Sekolah *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.npsn || ''}
+                                                        onChange={(e) => handleParsedFieldChange('npsn', e.target.value)}
+                                                        placeholder="8 Digit NPSN"
+                                                        className={getFieldClass(!parsedFields.npsn?.trim(), 'font-mono')}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Nama Lengkap Siswa *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.nama_lengkap || ''}
+                                                        onChange={(e) => handleParsedFieldChange('nama_lengkap', e.target.value)}
+                                                        placeholder="Nama lengkap di Ijazah/SKL"
+                                                        className={getFieldClass(!parsedFields.nama_lengkap?.trim(), 'font-medium')}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Tempat &amp; Tanggal Lahir *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.tempat_tanggal_lahir || ''}
+                                                        onChange={(e) => handleParsedFieldChange('tempat_tanggal_lahir', e.target.value)}
+                                                        placeholder="Tempat, Tgl Lahir"
+                                                        className={getFieldClass(!parsedFields.tempat_tanggal_lahir?.trim())}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        NISN *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.nisn || ''}
+                                                        onChange={(e) => handleParsedFieldChange('nisn', e.target.value)}
+                                                        placeholder="10 Digit NISN"
+                                                        className={getFieldClass(!parsedFields.nisn?.trim(), 'font-mono')}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Pernyataan Kelulusan *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.pernyataan_kelulusan || 'LULUS'}
+                                                        onChange={(e) => handleParsedFieldChange('pernyataan_kelulusan', e.target.value)}
+                                                        placeholder="LULUS / LULUS UJIAN"
+                                                        className={getFieldClass(!parsedFields.pernyataan_kelulusan?.trim())}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Tempat &amp; Tgl Penerbitan *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.tempat_tanggal_penerbitan || ''}
+                                                        onChange={(e) => handleParsedFieldChange('tempat_tanggal_penerbitan', e.target.value)}
+                                                        placeholder="Kota, Tanggal Terbit"
+                                                        className={getFieldClass(!parsedFields.tempat_tanggal_penerbitan?.trim())}
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {jenisDokumen === 'AKTA' && (
+                                            <>
+                                                {/* Akta: Nama Lengkap, Tgl Lahir, Jenis Kelamin, Kewarganegaraan, NIK, Nama Ortu */}
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Nama Lengkap Anak *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.nama_lengkap || ''}
+                                                        onChange={(e) => handleParsedFieldChange('nama_lengkap', e.target.value)}
+                                                        placeholder="Nama di Akta Kelahiran"
+                                                        className={getFieldClass(!parsedFields.nama_lengkap?.trim(), 'font-medium')}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Tempat &amp; Tanggal Lahir *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.tempat_tanggal_lahir || ''}
+                                                        onChange={(e) => handleParsedFieldChange('tempat_tanggal_lahir', e.target.value)}
+                                                        placeholder="Tempat, DD-MM-YYYY"
+                                                        className={getFieldClass(!parsedFields.tempat_tanggal_lahir?.trim())}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Jenis Kelamin *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.jenis_kelamin || ''}
+                                                        onChange={(e) => handleParsedFieldChange('jenis_kelamin', e.target.value)}
+                                                        placeholder="Laki-laki / Perempuan"
+                                                        className={getFieldClass(!parsedFields.jenis_kelamin?.trim())}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Status Kewarganegaraan *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.status_kewarganegaraan || 'WNI'}
+                                                        onChange={(e) => handleParsedFieldChange('status_kewarganegaraan', e.target.value)}
+                                                        placeholder="WNI / WNA"
+                                                        className={getFieldClass(!parsedFields.status_kewarganegaraan?.trim())}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        NIK Anak (16 Digit) *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        maxLength={16}
+                                                        value={parsedFields.nik || confirmedNik || ''}
+                                                        onChange={(e) => {
+                                                            handleParsedFieldChange('nik', e.target.value);
+                                                            setConfirmedNik(e.target.value);
+                                                        }}
+                                                        placeholder="16 Digit NIK Anak"
+                                                        className={getFieldClass((parsedFields.nik || confirmedNik || '').trim().length !== 16, 'font-mono font-bold')}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Nama Orang Tua (Ayah / Ibu) *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.nama_orang_tua || ''}
+                                                        onChange={(e) => handleParsedFieldChange('nama_orang_tua', e.target.value)}
+                                                        placeholder="Nama Ayah / Ibu Kandung"
+                                                        className={getFieldClass(!parsedFields.nama_orang_tua?.trim())}
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {jenisDokumen === 'KK' && (
+                                            <>
+                                                {/* KK: NIK, Nama, Tempat Tgl Lahir, Jenis Kelamin, Alamat, RT/RW, Kel, Kec, Agama, Pekerjaan, No KK */}
+                                                <div className="sm:col-span-2 lg:col-span-1 min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        NIK (16 Digit) *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        maxLength={16}
+                                                        value={confirmedNik}
+                                                        onChange={(e) => handleParsedFieldChange('nik', e.target.value)}
+                                                        placeholder="16 Digit NIK"
+                                                        className={getFieldClass(confirmedNik.trim().length !== 16, 'font-mono font-bold')}
+                                                    />
+                                                    <div className="text-[10px] text-slate-500 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                                        <span>Akun: {studentNik || '-'}</span>
+                                                        {confirmedNik && confirmedNik === studentNik ? (
+                                                            <span className="text-emerald-600 font-bold inline-flex items-center gap-0.5">
+                                                                <Check className="w-3 h-3" /> Cocok
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-amber-600 font-semibold">(Wajib 16 digit)</span>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Nama Lengkap *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.nama || ''}
+                                                        onChange={(e) => handleParsedFieldChange('nama', e.target.value)}
+                                                        placeholder="Nama lengkap di berkas"
+                                                        className={getFieldClass(!parsedFields.nama?.trim(), 'font-medium')}
+                                                    />
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Tempat / Tgl Lahir *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.tempat_tanggal_lahir || ''}
+                                                        onChange={(e) => handleParsedFieldChange('tempat_tanggal_lahir', e.target.value)}
+                                                        placeholder="Contoh: Lampung, 15-05-2010"
+                                                        className={getFieldClass(!parsedFields.tempat_tanggal_lahir?.trim())}
+                                                    />
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Jenis Kelamin *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.jenis_kelamin || ''}
+                                                        onChange={(e) => handleParsedFieldChange('jenis_kelamin', e.target.value)}
+                                                        placeholder="Laki-laki / Perempuan"
+                                                        className={getFieldClass(!parsedFields.jenis_kelamin?.trim())}
+                                                    />
+                                                </div>
+
+                                                <div className="sm:col-span-2 min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Alamat Tempat Tinggal *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.alamat || ''}
+                                                        onChange={(e) => handleParsedFieldChange('alamat', e.target.value)}
+                                                        placeholder="Jalan/Dusun"
+                                                        className={getFieldClass(!parsedFields.alamat?.trim())}
+                                                    />
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        RT / RW *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.rt_rw || ''}
+                                                        onChange={(e) => handleParsedFieldChange('rt_rw', e.target.value)}
+                                                        placeholder="001/002"
+                                                        className={getFieldClass(!parsedFields.rt_rw?.trim())}
+                                                    />
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Kelurahan / Desa *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.kel_desa || ''}
+                                                        onChange={(e) => handleParsedFieldChange('kel_desa', e.target.value)}
+                                                        placeholder="Nama Desa"
+                                                        className={getFieldClass(!parsedFields.kel_desa?.trim())}
+                                                    />
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Kecamatan *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.kecamatan || ''}
+                                                        onChange={(e) => handleParsedFieldChange('kecamatan', e.target.value)}
+                                                        placeholder="Nama Kecamatan"
+                                                        className={getFieldClass(!parsedFields.kecamatan?.trim())}
+                                                    />
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Agama *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.agama || ''}
+                                                        onChange={(e) => handleParsedFieldChange('agama', e.target.value)}
+                                                        placeholder="Islam / Kristen / dll"
+                                                        className={getFieldClass(!parsedFields.agama?.trim())}
+                                                    />
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        Pekerjaan / Status *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.pekerjaan || ''}
+                                                        onChange={(e) => handleParsedFieldChange('pekerjaan', e.target.value)}
+                                                        placeholder="Pelajar / Mahasiswa"
+                                                        className={getFieldClass(!parsedFields.pekerjaan?.trim())}
+                                                    />
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                                        No. Kartu Keluarga (KK) *
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={parsedFields.no_kk || ''}
+                                                        onChange={(e) => handleParsedFieldChange('no_kk', e.target.value)}
+                                                        placeholder="16 Digit No KK"
+                                                        className={getFieldClass(!parsedFields.no_kk?.trim(), 'font-mono')}
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Raw OCR Text in Collapsible Details (Except for Pas Foto) */}
+                                {jenisDokumen !== 'PAS_FOTO' && (
+                                    <details className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
+                                        <summary className="font-semibold cursor-pointer text-slate-700 dark:text-slate-300 hover:text-emerald-600 transition">
+                                            Lihat Transkripsi Teks Mentah Hasil Scan AI
+                                        </summary>
+                                        <textarea
+                                            rows={3}
+                                            value={extractedText}
+                                            onChange={(e) => setExtractedText(e.target.value)}
+                                            className="mt-2 w-full p-2.5 bg-white dark:bg-slate-950 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
                                         />
-                                    </div>
-
-                                    {/* Tempat / Tgl Lahir */}
-                                    <div className="min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Tempat / Tgl Lahir *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={parsedFields.tempat_tanggal_lahir || ''}
-                                            onChange={(e) => handleParsedFieldChange('tempat_tanggal_lahir', e.target.value)}
-                                            placeholder="Contoh: Lampung, 15-05-2010"
-                                            className={getFieldClass(!parsedFields.tempat_tanggal_lahir?.trim())}
-                                        />
-                                    </div>
-
-                                    {/* Jenis Kelamin */}
-                                    <div className="min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Jenis Kelamin *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={parsedFields.jenis_kelamin || ''}
-                                            onChange={(e) => handleParsedFieldChange('jenis_kelamin', e.target.value)}
-                                            placeholder="Laki-laki / Perempuan"
-                                            className={getFieldClass(!parsedFields.jenis_kelamin?.trim())}
-                                        />
-                                    </div>
-
-                                    {/* Alamat */}
-                                    <div className="sm:col-span-2 min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Alamat Tempat Tinggal *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={parsedFields.alamat || ''}
-                                            onChange={(e) => handleParsedFieldChange('alamat', e.target.value)}
-                                            placeholder="Jalan/Dusun"
-                                            className={getFieldClass(!parsedFields.alamat?.trim())}
-                                        />
-                                    </div>
-
-                                    {/* RT / RW */}
-                                    <div className="min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            RT / RW *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={parsedFields.rt_rw || ''}
-                                            onChange={(e) => handleParsedFieldChange('rt_rw', e.target.value)}
-                                            placeholder="001/002"
-                                            className={getFieldClass(!parsedFields.rt_rw?.trim())}
-                                        />
-                                    </div>
-
-                                    {/* Kelurahan / Desa */}
-                                    <div className="min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Kelurahan / Desa *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={parsedFields.kel_desa || ''}
-                                            onChange={(e) => handleParsedFieldChange('kel_desa', e.target.value)}
-                                            placeholder="Nama Desa"
-                                            className={getFieldClass(!parsedFields.kel_desa?.trim())}
-                                        />
-                                    </div>
-
-                                    {/* Kecamatan */}
-                                    <div className="min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Kecamatan *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={parsedFields.kecamatan || ''}
-                                            onChange={(e) => handleParsedFieldChange('kecamatan', e.target.value)}
-                                            placeholder="Nama Kecamatan"
-                                            className={getFieldClass(!parsedFields.kecamatan?.trim())}
-                                        />
-                                    </div>
-
-                                    {/* Agama */}
-                                    <div className="min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Agama *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={parsedFields.agama || ''}
-                                            onChange={(e) => handleParsedFieldChange('agama', e.target.value)}
-                                            placeholder="Islam / Kristen / dll"
-                                            className={getFieldClass(!parsedFields.agama?.trim())}
-                                        />
-                                    </div>
-
-                                    {/* Pekerjaan */}
-                                    <div className="min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            Pekerjaan / Status *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={parsedFields.pekerjaan || ''}
-                                            onChange={(e) => handleParsedFieldChange('pekerjaan', e.target.value)}
-                                            placeholder="Pelajar / Mahasiswa"
-                                            className={getFieldClass(!parsedFields.pekerjaan?.trim())}
-                                        />
-                                    </div>
-
-                                    {/* No KK */}
-                                    <div className="min-w-0">
-                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                            No. Kartu Keluarga (KK) *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={parsedFields.no_kk || ''}
-                                            onChange={(e) => handleParsedFieldChange('no_kk', e.target.value)}
-                                            placeholder="16 Digit No KK"
-                                            className={getFieldClass(!parsedFields.no_kk?.trim(), 'font-mono')}
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* Raw OCR Text in Collapsible Details */}
-                                <details className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
-                                    <summary className="font-semibold cursor-pointer text-slate-700 dark:text-slate-300 hover:text-emerald-600 transition">
-                                        Lihat Transkripsi Teks Mentah Hasil Scan AI
-                                    </summary>
-                                    <textarea
-                                        rows={3}
-                                        value={extractedText}
-                                        onChange={(e) => setExtractedText(e.target.value)}
-                                        className="mt-2 w-full p-2.5 bg-white dark:bg-slate-950 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-                                    />
-                                </details>
+                                    </details>
+                                )}
                             </div>
                         )}
                     </div>
@@ -1032,7 +1438,7 @@ export default function UploadDokumenPage() {
                         ) : (
                             <>
                                 <CheckCircle2 className="w-4 h-4 text-white" />
-                                <span>Konfirmasi &amp; Simpan Berkas</span>
+                                <span>Simpan</span>
                             </>
                         )}
                     </button>
@@ -1065,18 +1471,35 @@ export default function UploadDokumenPage() {
                         AKTA: 'Akta Kelahiran',
                     };
 
-                    const getOcrSummary = (raw?: string) => {
-                        if (!raw) return '-';
+                    const getOcrSummary = (jenis: string, raw?: string, extractedData?: Record<string, string | undefined>) => {
+                        if (jenis === 'PAS_FOTO') {
+                            return 'Foto Formal Siswa (Tanpa OCR)';
+                        }
+                        if (!raw && !extractedData) return '-';
                         try {
-                            const parsedObj = JSON.parse(raw);
+                            const parsedObj = raw ? JSON.parse(raw) : {};
+                            const extracted = extractedData || parsedObj?.extractedData || parsedObj?.parsed || parsedObj?.parsedData || {};
                             const parts: string[] = [];
-                            if (parsedObj?.detectedNik) parts.push(`NIK: ${parsedObj.detectedNik}`);
-                            if (parsedObj?.parsed?.nama) parts.push(parsedObj.parsed.nama);
+
+                            if (jenis === 'KIA_KARTU_PELAJAR' || jenis === 'KARTU_PELAJAR') {
+                                if (extracted.nama) parts.push(extracted.nama);
+                                if (extracted.nis_nisn) parts.push(`NIS/NISN: ${extracted.nis_nisn}`);
+                            } else if (jenis === 'SKL_IJAZAH') {
+                                if (extracted.nama_lengkap || extracted.nama) parts.push(extracted.nama_lengkap || extracted.nama);
+                                if (extracted.nomor_ijazah_nasional) parts.push(`NIN: ${extracted.nomor_ijazah_nasional}`);
+                            } else if (jenis === 'AKTA' || jenis === 'AKTA_KELAHIRAN') {
+                                if (extracted.nama_lengkap || extracted.nama) parts.push(extracted.nama_lengkap || extracted.nama);
+                                if (extracted.nik) parts.push(`NIK: ${extracted.nik}`);
+                            } else {
+                                if (parsedObj?.detectedNik || extracted.nik) parts.push(`NIK: ${parsedObj?.detectedNik || extracted.nik}`);
+                                if (extracted.nama) parts.push(extracted.nama);
+                            }
+
                             if (parts.length > 0) return parts.join(' • ');
                             if (parsedObj?.text) return `${parsedObj.text.slice(0, 48)}...`;
-                            return parsedObj?.captureSource === 'CAMERA' ? 'Foto Kamera Seluler' : 'Data Terkirim';
+                            return 'Data Terverifikasi';
                         } catch {
-                            return `${raw.slice(0, 48)}...`;
+                            return raw ? `${raw.slice(0, 48)}...` : 'Data Terverifikasi';
                         }
                     };
 
@@ -1115,7 +1538,7 @@ export default function UploadDokumenPage() {
                             hour: '2-digit',
                             minute: '2-digit',
                         }),
-                        ocrSummary: getOcrSummary(doc.hasiltEkstraksi),
+                        ocrSummary: getOcrSummary(doc.jenisDokumen, doc.hasiltEkstraksi, doc.extractedData),
                         fullDocUrl: doc.fileUrl.startsWith('http')
                             ? doc.fileUrl
                             : `${API_BASE_URL}${doc.fileUrl.startsWith('/') ? '' : '/'}${doc.fileUrl}`,
@@ -1249,7 +1672,7 @@ export default function UploadDokumenPage() {
                         onClick={() =>
                             setInfoModal({
                                 mode: 'DROPDOWN_INCOMPLETE',
-                                title: 'Seluruh Berkas Dropdown Wajib Dilengkapi',
+                                title: 'Berkas Wajib di Lengkapi',
                                 subtitle: `Anda baru mengunggah ${uploadedDropdownCount} dari ${REQUIRED_DOKUMEN_TYPES.length} jenis berkas wajib yang tersedia pada dropdown. Lengkapi berkas berikut sebelum lanjut:`,
                                 items: missingDropdownDocs.map((d) => d.label),
                                 nextMissingKey: missingDropdownDocs[0]?.key,
@@ -1318,13 +1741,6 @@ export default function UploadDokumenPage() {
                         )}
 
                         <div className="pt-2 flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5">
-                            <button
-                                type="button"
-                                onClick={() => setInfoModal(null)}
-                                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-bold transition cursor-pointer"
-                            >
-                                Tutup &amp; Lengkapi Form
-                            </button>
 
                             {infoModal.mode === 'FORM_INCOMPLETE' && file && !ocrScanned && (
                                 <button
@@ -1350,7 +1766,7 @@ export default function UploadDokumenPage() {
                                     }}
                                     className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5"
                                 >
-                                    <span>Pilih: {infoModal.nextMissingLabel}</span>
+                                    <span>Selesai</span>
                                     <ArrowRight className="w-3.5 h-3.5" />
                                 </button>
                             )}

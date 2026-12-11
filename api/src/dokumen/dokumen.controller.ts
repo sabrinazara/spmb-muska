@@ -21,10 +21,17 @@ export class DokumenController {
     @UseInterceptors(FileInterceptor('file', imageUploadMulterOptions))
     async scanPreview(
         @UploadedFile() file: Express.Multer.File,
+        @Body('documentType') documentType?: string,
+        @Body('jenisDokumen') jenisDokumen?: string,
         @Body('studentNik') studentNik?: string,
         @Body('captureSource') captureSource?: string,
     ) {
-        return this.dokumenService.scanPreview(file, studentNik, captureSource);
+        return this.dokumenService.scanPreview(
+            file,
+            studentNik,
+            captureSource,
+            documentType || jenisDokumen || 'KK',
+        );
     }
 
     @Post('upload')
@@ -33,22 +40,26 @@ export class DokumenController {
         @Request() req: any,
         @UploadedFile() file: Express.Multer.File,
         @Body('pendaftaranId') bodyPendaftaranId?: string,
+        @Body('documentType') documentType?: string,
         @Body('jenisDokumen') jenisDokumen?: string,
         @Body('confirmedNik') confirmedNik?: string,
         @Body('confirmedText') confirmedText?: string,
         @Body('confirmedParsedData') confirmedParsedData?: string,
+        @Body('extractedData') extractedData?: string,
         @Body('parsedData') parsedData?: string,
         @Body('captureSource') captureSource?: string,
     ) {
         const idToUse = bodyPendaftaranId || req.user.sub;
+        const resolvedJenis = jenisDokumen || documentType || 'KK';
         return this.dokumenService.prosesUploadDokumen(
             file,
             idToUse,
-            jenisDokumen || 'KTP',
+            resolvedJenis,
             confirmedNik,
             confirmedText,
-            confirmedParsedData || parsedData,
+            confirmedParsedData || extractedData || parsedData,
             captureSource,
+            documentType || jenisDokumen,
         );
     }
 }

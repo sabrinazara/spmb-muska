@@ -29,6 +29,16 @@ interface KipSubmissionItem {
     userId: string;
     nomorKip: string;
     namaDiKartu: string;
+    documentType?: string;
+    namaPemegang?: string;
+    tanggalLahir?: string;
+    nisn?: string;
+    jenisKelamin?: string;
+    namaIbuWali?: string;
+    namaAyahWali?: string;
+    alamat?: string;
+    nomorKartu?: string;
+    extractedData?: Record<string, string | undefined>;
     imageUrl: string;
     ocrRawText: string | null;
     status: 'PENDING' | 'VERIFIED' | 'REJECTED';
@@ -57,11 +67,19 @@ export default function KipSiswaPage() {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const nativeCameraInputRef = useRef<HTMLInputElement>(null);
 
-    // OCR preview & manual correction state
+    // OCR preview & manual correction state (8 Skema Field KIP)
     const [scanningOcr, setScanningOcr] = useState(false);
     const [ocrScanned, setOcrScanned] = useState(false);
-    const [nomorKip, setNomorKip] = useState('');
-    const [namaDiKartu, setNamaDiKartu] = useState('');
+    const [kipFields, setKipFields] = useState({
+        nama_pemegang: '',
+        tanggal_lahir: '',
+        nisn: '',
+        jenis_kelamin: '',
+        nama_ibu_wali: '',
+        nama_ayah_wali: '',
+        alamat: '',
+        nomor_kartu: '',
+    });
     const [ocrRawText, setOcrRawText] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -160,14 +178,22 @@ export default function KipSiswaPage() {
             const result = await res.json();
 
             if (res.ok) {
-                const rawText = result.ocrRawText || '';
-                const detectedNomor = result.nomorKip || '';
-                const ocrNama = result.namaDiKartu || '';
-                const detectedNama = ocrNama || studentName || '';
+                const rawText = result.ocrRawText || result.text || '';
+                const extracted = result.extractedData || result.parsed || result.parsedData || {};
+                const detectedNomor = extracted.nomor_kartu || result.nomorKip || '';
+                const detectedNama = extracted.nama_pemegang || result.namaDiKartu || studentName || '';
 
                 setOcrRawText(rawText);
-                setNomorKip(detectedNomor);
-                setNamaDiKartu(detectedNama);
+                setKipFields({
+                    nama_pemegang: detectedNama,
+                    tanggal_lahir: extracted.tanggal_lahir || '',
+                    nisn: extracted.nisn || '',
+                    jenis_kelamin: extracted.jenis_kelamin || '',
+                    nama_ibu_wali: extracted.nama_ibu_wali || '',
+                    nama_ayah_wali: extracted.nama_ayah_wali || '',
+                    alamat: extracted.alamat || '',
+                    nomor_kartu: detectedNomor,
+                });
                 setOcrScanned(true);
 
                 if (result.ocrStatus === 'OFFLINE' || !rawText.trim()) {
@@ -175,7 +201,7 @@ export default function KipSiswaPage() {
                         type: 'warning',
                         text: 'Pemindaian AI OCR belum membaca teks kartu KIP dengan jelas. Silakan isi atau koreksi Nomor KIP dan Nama di Kartu secara manual di bawah.',
                     });
-                } else if (!detectedNomor || !ocrNama) {
+                } else if (!detectedNomor || !detectedNama) {
                     setAlert({
                         type: 'warning',
                         text: 'Sebagian data kartu KIP belum terbaca penuh oleh OCR. Mohon periksa dan lengkapi Nomor KIP serta Nama di Kartu sesuai fisik kartu sebelum mengirim.',
@@ -194,7 +220,10 @@ export default function KipSiswaPage() {
             }
         } catch {
             setOcrScanned(true);
-            setNamaDiKartu((prev) => prev || studentName || '');
+            setKipFields((prev) => ({
+                ...prev,
+                nama_pemegang: prev.nama_pemegang || studentName || '',
+            }));
             setAlert({
                 type: 'warning',
                 text: 'Layanan AI OCR sedang tidak terjangkau. Anda tetap dapat mengisi Nomor KIP dan Nama di Kartu secara manual sebelum menyimpan.',
@@ -219,8 +248,16 @@ export default function KipSiswaPage() {
 
         setOcrScanned(false);
         setOcrRawText('');
-        setNomorKip('');
-        setNamaDiKartu('');
+        setKipFields({
+            nama_pemegang: '',
+            tanggal_lahir: '',
+            nisn: '',
+            jenis_kelamin: '',
+            nama_ibu_wali: '',
+            nama_ayah_wali: '',
+            alamat: '',
+            nomor_kartu: '',
+        });
         setAlert(null);
         setCompressing(true);
 
@@ -279,18 +316,22 @@ export default function KipSiswaPage() {
         }
     };
 
+    const handleKipFieldChange = (key: keyof typeof kipFields, value: string) => {
+        setKipFields((prev) => ({ ...prev, [key]: value }));
+    };
+
     const handleSubmitKip = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!file) {
             setAlert({ type: 'error', text: 'Pilih file atau ambil foto kartu KIP terlebih dahulu.' });
             return;
         }
-        if (!nomorKip.trim()) {
-            setAlert({ type: 'error', text: 'Nomor KIP wajib diisi.' });
+        if (!kipFields.nomor_kartu.trim()) {
+            setAlert({ type: 'error', text: 'Nomor Kartu KIP wajib diisi.' });
             return;
         }
-        if (!namaDiKartu.trim()) {
-            setAlert({ type: 'error', text: 'Nama pemilik di kartu KIP wajib diisi.' });
+        if (!kipFields.nama_pemegang.trim()) {
+            setAlert({ type: 'error', text: 'Nama Pemegang Kartu KIP wajib diisi.' });
             return;
         }
 
@@ -300,9 +341,22 @@ export default function KipSiswaPage() {
         const token = localStorage.getItem('access_token');
         const formData = new FormData();
         formData.append('file', file);
-        formData.append('nomorKip', nomorKip.trim());
-        formData.append('namaDiKartu', namaDiKartu.trim());
+        formData.append('documentType', 'KIP');
+        formData.append('nomorKip', kipFields.nomor_kartu.trim());
+        formData.append('namaDiKartu', kipFields.nama_pemegang.trim());
+
+        // 8 Skema Field KIP
+        formData.append('nama_pemegang', kipFields.nama_pemegang.trim());
+        formData.append('tanggal_lahir', kipFields.tanggal_lahir.trim());
+        formData.append('nisn', kipFields.nisn.trim());
+        formData.append('jenis_kelamin', kipFields.jenis_kelamin.trim());
+        formData.append('nama_ibu_wali', kipFields.nama_ibu_wali.trim());
+        formData.append('nama_ayah_wali', kipFields.nama_ayah_wali.trim());
+        formData.append('alamat', kipFields.alamat.trim());
+        formData.append('nomor_kartu', kipFields.nomor_kartu.trim());
+
         formData.append('ocrRawText', ocrRawText);
+        formData.append('extractedData', JSON.stringify(kipFields));
 
         try {
             const res = await fetch(API_ENDPOINTS.KIP.SUBMIT, {
@@ -322,8 +376,16 @@ export default function KipSiswaPage() {
                 setCompressionInfo(null);
                 setCaptureSource('FILE');
                 setOcrScanned(false);
-                setNomorKip('');
-                setNamaDiKartu('');
+                setKipFields({
+                    nama_pemegang: '',
+                    tanggal_lahir: '',
+                    nisn: '',
+                    jenis_kelamin: '',
+                    nama_ibu_wali: '',
+                    nama_ayah_wali: '',
+                    alamat: '',
+                    nomor_kartu: '',
+                });
                 setOcrRawText('');
                 if (fileInputRef.current) fileInputRef.current.value = '';
                 if (nativeCameraInputRef.current) nativeCameraInputRef.current.value = '';
@@ -597,8 +659,8 @@ export default function KipSiswaPage() {
                                         </>
                                     ) : (
                                         <>
-                                            <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-                                            <span>{ocrScanned ? 'Pindai Ulang OCR' : 'Jalankan Ekstraksi OCR'}</span>
+                                            <Sparkles className="w-4 h-4 text-white shrink-0" />
+                                            <span>{ocrScanned ? 'Pindai Ulang' : 'Jalankan Ekstraksi OCR'}</span>
                                         </>
                                     )}
                                 </button>
@@ -623,7 +685,7 @@ export default function KipSiswaPage() {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 p-3.5 sm:p-5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 p-3.5 sm:p-5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
                                 <div className="min-w-0">
                                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
                                         Nomor Kartu KIP *
@@ -631,24 +693,102 @@ export default function KipSiswaPage() {
                                     <input
                                         type="text"
                                         required
-                                        value={nomorKip}
-                                        onChange={(e) => setNomorKip(e.target.value)}
-                                        placeholder="Contoh: P9A8B7 / 1807020102030001"
-                                        className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-sm sm:text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                        value={kipFields.nomor_kartu}
+                                        onChange={(e) => handleKipFieldChange('nomor_kartu', e.target.value)}
+                                        placeholder="Nomor kartu KIP"
+                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                                     />
                                 </div>
 
                                 <div className="min-w-0">
                                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                                        Nama Pemilik di Kartu KIP *
+                                        Nama Pemegang *
                                     </label>
                                     <input
                                         type="text"
                                         required
-                                        value={namaDiKartu}
-                                        onChange={(e) => setNamaDiKartu(e.target.value)}
-                                        placeholder="Nama sesuai yang tertera di kartu KIP"
-                                        className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-sm sm:text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                        value={kipFields.nama_pemegang}
+                                        onChange={(e) => handleKipFieldChange('nama_pemegang', e.target.value)}
+                                        placeholder="Nama pada kartu KIP"
+                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                    />
+                                </div>
+
+                                <div className="min-w-0">
+                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                        Tanggal Lahir
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={kipFields.tanggal_lahir}
+                                        onChange={(e) => handleKipFieldChange('tanggal_lahir', e.target.value)}
+                                        placeholder="DD-MM-YYYY"
+                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                    />
+                                </div>
+
+                                <div className="min-w-0">
+                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                        NISN
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={kipFields.nisn}
+                                        onChange={(e) => handleKipFieldChange('nisn', e.target.value)}
+                                        placeholder="10 Digit NISN"
+                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                    />
+                                </div>
+
+                                <div className="min-w-0">
+                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                        Jenis Kelamin
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={kipFields.jenis_kelamin}
+                                        onChange={(e) => handleKipFieldChange('jenis_kelamin', e.target.value)}
+                                        placeholder="Laki-laki / Perempuan"
+                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                    />
+                                </div>
+
+                                <div className="min-w-0">
+                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                        Nama Ibu / Wali
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={kipFields.nama_ibu_wali}
+                                        onChange={(e) => handleKipFieldChange('nama_ibu_wali', e.target.value)}
+                                        placeholder="Nama Ibu Kandung / Wali"
+                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                    />
+                                </div>
+
+                                <div className="min-w-0">
+                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                        Nama Ayah / Wali
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={kipFields.nama_ayah_wali}
+                                        onChange={(e) => handleKipFieldChange('nama_ayah_wali', e.target.value)}
+                                        placeholder="Nama Ayah Kandung / Wali"
+                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                                    />
+                                </div>
+
+                                <div className="min-w-0">
+                                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                        Alamat
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={kipFields.alamat}
+                                        onChange={(e) => handleKipFieldChange('alamat', e.target.value)}
+                                        placeholder="Alamat domisili"
+                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                                     />
                                 </div>
                             </div>
@@ -679,7 +819,7 @@ export default function KipSiswaPage() {
                                         </>
                                     ) : (
                                         <>
-                                            <CheckCircle2 className="w-4 h-4 text-amber-300" />
+                                            <CheckCircle2 className="w-4 h-4 text-white" />
                                             <span>Konfirmasi & Ajukan Kartu KIP</span>
                                         </>
                                     )}

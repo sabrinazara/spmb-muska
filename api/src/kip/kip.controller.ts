@@ -29,8 +29,9 @@ export class KipController {
     async scanPreview(
         @UploadedFile() file: Express.Multer.File,
         @Body('captureSource') captureSource?: string,
+        @Body('documentType') documentType?: string,
     ) {
-        return this.kipService.scanPreview(file, captureSource);
+        return this.kipService.scanPreview(file, captureSource, documentType || 'KIP');
     }
 
     @Post('submit')
@@ -38,13 +39,33 @@ export class KipController {
     async submitKip(
         @Request() req: any,
         @UploadedFile() file: Express.Multer.File,
+        @Body('documentType') documentType?: string,
         @Body('nomorKip') nomorKip?: string,
         @Body('namaDiKartu') namaDiKartu?: string,
+        @Body('nama_pemegang') nama_pemegang?: string,
+        @Body('tanggal_lahir') tanggal_lahir?: string,
+        @Body('nisn') nisn?: string,
+        @Body('jenis_kelamin') jenis_kelamin?: string,
+        @Body('nama_ibu_wali') nama_ibu_wali?: string,
+        @Body('nama_ayah_wali') nama_ayah_wali?: string,
+        @Body('alamat') alamat?: string,
+        @Body('nomor_kartu') nomor_kartu?: string,
+        @Body('extractedData') extractedData?: string,
         @Body('ocrRawText') ocrRawText?: string,
     ) {
         return this.kipService.submitKip(req.user.sub, file, {
+            documentType: documentType || 'KIP',
             nomorKip,
             namaDiKartu,
+            nama_pemegang,
+            tanggal_lahir,
+            nisn,
+            jenis_kelamin,
+            nama_ibu_wali,
+            nama_ayah_wali,
+            alamat,
+            nomor_kartu,
+            extractedData,
             ocrRawText,
         });
     }
@@ -78,8 +99,16 @@ export class KipAdminController {
         @Body()
         body: {
             userId: string;
-            nomorKip: string;
-            namaDiKartu: string;
+            nomorKip?: string;
+            namaDiKartu?: string;
+            nama_pemegang?: string;
+            tanggal_lahir?: string;
+            nisn?: string;
+            jenis_kelamin?: string;
+            nama_ibu_wali?: string;
+            nama_ayah_wali?: string;
+            alamat?: string;
+            nomor_kartu?: string;
             imageUrl?: string;
             ocrRawText?: string;
             status?: KipStatus;
@@ -107,6 +136,14 @@ export class KipAdminController {
         body: {
             nomorKip?: string;
             namaDiKartu?: string;
+            nama_pemegang?: string;
+            tanggal_lahir?: string;
+            nisn?: string;
+            jenis_kelamin?: string;
+            nama_ibu_wali?: string;
+            nama_ayah_wali?: string;
+            alamat?: string;
+            nomor_kartu?: string;
             status?: KipStatus;
             catatanAdmin?: string;
         },

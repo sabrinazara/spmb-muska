@@ -175,7 +175,7 @@ export default function DashboardBeranda() {
                             className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-slate-950 font-bold text-xs sm:text-sm rounded-xl shadow-xs transition inline-flex items-center gap-2 cursor-pointer"
                         >
                             <Edit3 className="w-4 h-4 text-slate-950" />
-                            <span>{isBiodataComplete ? 'Lihat / Ubah Data' : 'Lengkapi Formulir Biodata'}</span>
+                            <span>{isBiodataComplete ? 'Ubah Data' : 'Lengkapi Formulir Biodata'}</span>
                         </Link>
                         {isUploadUnlocked ? (
                             <Link
@@ -183,7 +183,7 @@ export default function DashboardBeranda() {
                                 className="px-4 py-2.5 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white font-semibold text-xs sm:text-sm rounded-xl backdrop-blur-xs border border-white/20 transition inline-flex items-center gap-2 cursor-pointer"
                             >
                                 <UploadCloud className="w-4 h-4" />
-                                <span>Upload Dokumen Persyaratan</span>
+                                <span>Upload Dokumen</span>
                             </Link>
                         ) : (
                             <button

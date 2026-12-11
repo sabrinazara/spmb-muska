@@ -76,10 +76,17 @@ async function main() {
         console.log('📦 Migrating Dokumen...');
         const dokumens = await localPrisma.dokumen.findMany();
         for (const item of dokumens) {
+            const { extractedData, ...safeFields } = item;
             await supabasePrisma.dokumen.upsert({
                 where: { id: item.id },
-                update: item,
-                create: item,
+                update: {
+                    ...safeFields,
+                    extractedData: extractedData === null ? undefined : (extractedData as any),
+                },
+                create: {
+                    ...safeFields,
+                    extractedData: extractedData === null ? undefined : (extractedData as any),
+                },
             });
         }
         console.log(`   ✔ Migrated ${dokumens.length} Dokumen`);

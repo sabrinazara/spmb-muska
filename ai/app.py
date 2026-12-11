@@ -1,5 +1,4 @@
 import os
-# Matikan mode SSR Node.js Gradio 5/6 agar tidak crash di Hugging Face Spaces
 os.environ["GRADIO_SSR_MODE"] = "False"
 
 import io
@@ -24,7 +23,7 @@ except ImportError:
                 return f
             return decorator
 
-# Set Tesseract path for Windows environments if present (Hugging Face Linux uses /usr/bin/tesseract)
+# Set Tesseract path for Windows environments if present
 if os.name == 'nt' and os.path.exists(r'C:\Program Files\Tesseract-OCR\tesseract.exe'):
     pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
 
@@ -86,189 +85,311 @@ def preprocess_image_for_ocr(img: np.ndarray) -> list[tuple[str, np.ndarray]]:
         ("GRAY", gray),
     ]
 
-def parse_identity_document(text: str) -> Dict[str, Any]:
-    """Parse text into structured fields for KTP, Kartu Keluarga (KK), and Kartu Pelajar."""
-    lines = [clean_ocr_text(l).strip() for l in text.split('\n') if l.strip()]
-    upper_text = text.upper()
+def normalize_gender(raw: str) -> str:
+    u = (raw or '').upper()
+    if 'PEREMPUAN' in u or 'WANITA' in u:
+        return 'Perempuan'
+    if 'LAKI' in u or 'PRIA' in u:
+        return 'Laki-laki'
+    return raw.strip()
 
-    data: Dict[str, Any] = {
-        "nik": "",
+def parse_document_by_type(text: str, doc_type: str = 'KK', student_nik: Optional[str] = None) -> Dict[str, Any]:
+    """Parse OCR text into specific field schema according to document type."""
+    t_clean = clean_ocr_text(text)
+    lines = [l.strip() for l in t_clean.split('\n') if l.strip()]
+    upper_text = t_clean.upper()
+    dt = (doc_type or 'KK').upper().replace(' ', '_')
+
+    # Pas Foto does not use OCR
+    if dt in ['PAS_FOTO', 'FOTO']:
+        return {"skipOcr": True, "documentType": "PAS_FOTO"}
+
+    # 1. KARTU PELAJAR
+    if dt in ['KARTU_PELAJAR', 'KIA_KARTU_PELAJAR', 'KIA']:
+        data: Dict[str, Any] = {
+            "documentType": "KARTU_PELAJAR",
+            "nama": "",
+            "tempat_tanggal_lahir": "",
+            "jenis_kelamin": "",
+            "alamat": "",
+            "nis_nisn": "",
+        }
+
+        nis_m = re.search(r'\b(?:NISN\s*/\s*NIS|NIS\s*/\s*NISN|NISN|NIS|NO\.?\s*INDUK)\s*[:=~.\-]*\s*([0-9][0-9\s/\-]{4,24})', upper_text)
+        if nis_m:
+            data["nis_nisn"] = nis_m.group(1).replace(' ', '')
+        else:
+            ten_m = re.search(r'\b\d{10}\b', upper_text)
+            if ten_m:
+                data["nis_nisn"] = ten_m.group(0)
+
+        for line in lines:
+            u = line.upper()
+            if not data["nama"] and 'NAMA' in u and not any(k in u for k in ['SEKOLAH', 'IBU', 'AYAH', 'KOTA', 'DESA']):
+                val = re.sub(r'^(?:.*NAMA(?:\s*(?:LENGKAP|SISWA|PELAJAR))?\s*[:=~?.\s]*|[:=~?.\s]+)', '', line, flags=re.IGNORECASE).strip()
+                val = re.sub(r'[^A-Za-z\s\.,\']', '', val).strip()
+                if len(val) >= 3 and not any(k in val.upper() for k in ['PELAJAR', 'SMP', 'SEKOLAH']):
+                    data["nama"] = val
+
+            if not data["tempat_tanggal_lahir"] and any(k in u for k in ['TTL', 'TEMPAT', 'LAHIR', 'TPT/TGL']):
+                val = re.sub(r'^(?:.*(?:TTL|TEMPAT[ /,\.]*TGL\.?\s*LAHIR|TPT/TGL|LAHIR)\s*[:=~?.]*\s*)', '', line, flags=re.IGNORECASE).strip()
+                if len(val) >= 4:
+                    data["tempat_tanggal_lahir"] = val
+
+            if not data["jenis_kelamin"] and any(k in u for k in ['KELAMIN', 'JK']):
+                data["jenis_kelamin"] = normalize_gender(line)
+
+            if not data["alamat"] and 'ALAMAT' in u:
+                val = re.sub(r'^(?:.*ALAMAT\s*[:=~?.]*\s*)', '', line, flags=re.IGNORECASE).strip()
+                if len(val) >= 3:
+                    data["alamat"] = val
+
+        if not data["jenis_kelamin"]:
+            data["jenis_kelamin"] = normalize_gender(upper_text)
+
+        return data
+
+    # 2. SKL / IJAZAH SMP
+    if dt in ['SKL_IJAZAH', 'SKL', 'IJAZAH']:
+        data_skl: Dict[str, Any] = {
+            "documentType": "SKL_IJAZAH",
+            "nomor_ijazah_nasional": "",
+            "nama_satuan_pendidikan": "",
+            "npsn": "",
+            "nama_lengkap": "",
+            "tempat_tanggal_lahir": "",
+            "nisn": "",
+            "pernyataan_kelulusan": "",
+            "tempat_tanggal_penerbitan": "",
+        }
+
+        nin_m = re.search(r'(?:NOMOR\s+IJAZAH\s+NASIONAL|NO\.?\s*IJAZAH\s+NASIONAL|NIN|NO\.?\s*SKL)\s*[:=~.\-#]*\s*([A-Z0-9][A-Z0-9\-\/\. ]{4,30})', upper_text)
+        if nin_m:
+            data_skl["nomor_ijazah_nasional"] = nin_m.group(1).strip()
+
+        npsn_m = re.search(r'\b(?:NPSN)\s*[:=~.\-]*\s*(\d{8})\b', upper_text)
+        if npsn_m:
+            data_skl["npsn"] = npsn_m.group(1)
+
+        nisn_m = re.search(r'\b(?:NISN)\s*[:=~.\-]*\s*(\d{8,12})\b', upper_text)
+        if nisn_m:
+            data_skl["nisn"] = nisn_m.group(1)
+
+        for line in lines:
+            u = line.upper()
+            if not data_skl["nama_satuan_pendidikan"] and any(k in u for k in ['SATUAN PENDIDIKAN', 'SEKOLAH ASAL', 'ASAL SEKOLAH']):
+                val = re.sub(r'^(?:.*(?:SATUAN PENDIDIKAN|SEKOLAH ASAL)\s*[:=~?.\s]*)', '', line, flags=re.IGNORECASE).strip()
+                if len(val) >= 3:
+                    data_skl["nama_satuan_pendidikan"] = val
+
+            if not data_skl["nama_lengkap"] and 'NAMA' in u and not any(k in u for k in ['SEKOLAH', 'SATUAN', 'KEPALA', 'ORANG TUA', 'AYAH', 'IBU']):
+                val = re.sub(r'^(?:.*NAMA(?:\s*(?:LENGKAP|PESERTA DIDIK|SISWA))?\s*[:=~?.\s]*)', '', line, flags=re.IGNORECASE).strip()
+                val = re.sub(r'[^A-Za-z\s\.,\']', '', val).strip()
+                if len(val) >= 3:
+                    data_skl["nama_lengkap"] = val
+
+            if not data_skl["tempat_tanggal_lahir"] and any(k in u for k in ['TTL', 'TEMPAT', 'LAHIR']):
+                val = re.sub(r'^(?:.*(?:TEMPAT[ /,\.]*TGL\.?\s*LAHIR|TTL|LAHIR)\s*[:=~?.]*\s*)', '', line, flags=re.IGNORECASE).strip()
+                if len(val) >= 4:
+                    data_skl["tempat_tanggal_lahir"] = val
+
+        if 'LULUS' in upper_text:
+            data_skl["pernyataan_kelulusan"] = "LULUS"
+
+        issued_m = re.search(r'([A-Za-z\s.]{2,30},\s*\d{1,2}\s+[A-Za-z]+\s+\d{4})', t_clean)
+        if issued_m:
+            data_skl["tempat_tanggal_penerbitan"] = issued_m.group(1).strip()
+
+        return data_skl
+
+    # 3. AKTA KELAHIRAN
+    if dt in ['AKTA_KELAHIRAN', 'AKTA']:
+        data_akta: Dict[str, Any] = {
+            "documentType": "AKTA_KELAHIRAN",
+            "nama_lengkap": "",
+            "tempat_tanggal_lahir": "",
+            "jenis_kelamin": "",
+            "status_kewarganegaraan": "Warga Negara Indonesia (WNI)",
+            "nik": "",
+            "nama_orang_tua": "",
+        }
+
+        all_16 = re.findall(r'\b\d{16}\b', upper_text)
+        if all_16:
+            data_akta["nik"] = all_16[0]
+
+        for line in lines:
+            u = line.upper()
+            if not data_akta["nama_lengkap"] and 'NAMA' in u and not any(k in u for k in ['AYAH', 'IBU', 'ORANG TUA', 'KEPALA', 'PEJABAT']):
+                val = re.sub(r'^(?:.*(?:BERNAMA|NAMA(?:\s*LENGKAP)?)\s*[:=~?.\s]*)', '', line, flags=re.IGNORECASE).strip()
+                val = re.sub(r'[^A-Za-z\s\.,\']', '', val).strip()
+                if len(val) >= 3:
+                    data_akta["nama_lengkap"] = val
+
+            if not data_akta["tempat_tanggal_lahir"] and any(k in u for k in ['TEMPAT', 'LAHIR', 'PADA TANGGAL', 'PADA HARI']):
+                val = re.sub(r'^(?:.*(?:LAHIR|PADA TANGGAL)\s*[:=~?.]*\s*)', '', line, flags=re.IGNORECASE).strip()
+                if len(val) >= 4:
+                    data_akta["tempat_tanggal_lahir"] = val
+
+            if not data_akta["jenis_kelamin"] and any(k in u for k in ['KELAMIN', 'ANAK LAKI', 'ANAK PEREMPUAN']):
+                data_akta["jenis_kelamin"] = normalize_gender(line)
+
+            if not data_akta["nama_orang_tua"] and any(k in u for k in ['ORANG TUA', 'SUAMI ISTERI', 'ANAK DARI', 'DARI IBU']):
+                val = re.sub(r'^(?:.*(?:ORANG TUA|SUAMI ISTERI|ANAK DARI)\s*[:=~?.\s]*)', '', line, flags=re.IGNORECASE).strip()
+                if len(val) >= 3:
+                    data_akta["nama_orang_tua"] = val
+
+        return data_akta
+
+    # 4. KIP
+    if dt == 'KIP':
+        data_kip: Dict[str, Any] = {
+            "documentType": "KIP",
+            "nama_pemegang": "",
+            "tanggal_lahir": "",
+            "nisn": "",
+            "jenis_kelamin": "",
+            "nama_ibu_wali": "",
+            "nama_ayah_wali": "",
+            "alamat": "",
+            "nomor_kartu": "",
+        }
+
+        kip_code = re.search(r'(?:NO\.?[ ]*KIP|NOMOR[ ]*KIP|KIP[ ]*NO\.?|NO\.?[ ]*KARTU)[ ]*[:=\-#.]*[ ]*([A-Z0-9\- ]{4,22})', upper_text)
+        if kip_code:
+            data_kip["nomor_kartu"] = kip_code.group(1).replace(' ', '')
+        else:
+            long_digits = re.findall(r'\b\d{6,16}\b', upper_text)
+            if long_digits:
+                data_kip["nomor_kartu"] = long_digits[0]
+
+        nisn_m = re.search(r'\bNISN\s*[:=~.\-]*\s*(\d{8,12})\b', upper_text)
+        if nisn_m:
+            data_kip["nisn"] = nisn_m.group(1)
+
+        for line in lines:
+            u = line.upper()
+            if not data_kip["nama_pemegang"] and 'NAMA' in u and not any(k in u for k in ['SEKOLAH', 'IBU', 'AYAH', 'WALI', 'KIP']):
+                val = re.sub(r'^(?:.*NAMA(?:\s*(?:PEMEGANG|SISWA|PESERTA))?\s*[:=~?.\s]*)', '', line, flags=re.IGNORECASE).strip()
+                val = re.sub(r'[^A-Za-z\s\.,\']', '', val).strip()
+                if len(val) >= 3:
+                    data_kip["nama_pemegang"] = val
+
+            if not data_kip["tanggal_lahir"] and any(k in u for k in ['TANGGAL LAHIR', 'TGL LAHIR', 'LAHIR']):
+                val = re.sub(r'^(?:.*(?:TANGGAL LAHIR|TGL LAHIR|LAHIR)\s*[:=~?.\s]*)', '', line, flags=re.IGNORECASE).strip()
+                if len(val) >= 4:
+                    data_kip["tanggal_lahir"] = val
+
+            if not data_kip["jenis_kelamin"] and 'KELAMIN' in u:
+                data_kip["jenis_kelamin"] = normalize_gender(line)
+
+            if not data_kip["nama_ibu_wali"] and 'IBU' in u:
+                val = re.sub(r'^(?:.*IBU(?:\s*WALI)?\s*[:=~?.\s]*)', '', line, flags=re.IGNORECASE).strip()
+                if len(val) >= 3:
+                    data_kip["nama_ibu_wali"] = val
+
+            if not data_kip["nama_ayah_wali"] and 'AYAH' in u:
+                val = re.sub(r'^(?:.*AYAH(?:\s*WALI)?\s*[:=~?.\s]*)', '', line, flags=re.IGNORECASE).strip()
+                if len(val) >= 3:
+                    data_kip["nama_ayah_wali"] = val
+
+            if not data_kip["alamat"] and 'ALAMAT' in u:
+                val = re.sub(r'^(?:.*ALAMAT\s*[:=~?.\s]*)', '', line, flags=re.IGNORECASE).strip()
+                if len(val) >= 3:
+                    data_kip["alamat"] = val
+
+        return data_kip
+
+    # 5. DEFAULT KK (KARTU KELUARGA)
+    data_kk: Dict[str, Any] = {
+        "documentType": "KK",
         "no_kk": "",
-        "nomor_kk": "",
-        "nis": "",
-        "nisn": "",
+        "nik": student_nik or "",
         "nama": "",
-        "tempat_lahir": "",
-        "tanggal_lahir": "",
         "tempat_tanggal_lahir": "",
         "jenis_kelamin": "",
-        "gol_darah": "",
         "alamat": "",
         "rt_rw": "",
         "kel_desa": "",
         "kecamatan": "",
         "agama": "",
-        "status_perkawinan": "",
-        "pekerjaan": "",
-        "kewarganegaraan": "WNI",
-        "sekolah_asal": "",
-        "tipe_dokumen": "UNKNOWN",
+        "pekerjaan": "PELAJAR / MAHASISWA",
     }
 
-    # Document type detection
-    is_kk = any(k in upper_text for k in ['KARTU KELUARGA', 'KEPALA KELUARGA', 'HUBUNGAN DALAM KELUARGA'])
-    is_kartu_pelajar = not is_kk and (
-        any(k in upper_text for k in [
-            'KARTU PELAJAR', 'KARTU TANDA PELAJAR', 'KARTU SISWA', 'KARTU IDENTITAS SISWA',
-            'SISWA SMP', 'SMP HARAPAN', 'SMP', 'MTS', 'OSIS'
-        ])
-        or bool(re.search(r'\b(?:NISN|NIS)\b', upper_text))
-    )
-    is_ktp = not is_kk and not is_kartu_pelajar and any(
-        k in upper_text for k in ['REPUBLIK INDONESIA', 'KARTU TANDA PENDUDUK', 'PROVINSI', 'GOL. DARAH', 'KEWARGANEGARAAN']
-    )
-
-    if is_kk:
-        data["tipe_dokumen"] = "KARTU_KELUARGA"
-    elif is_kartu_pelajar:
-        data["tipe_dokumen"] = "KARTU_PELAJAR"
-        data["pekerjaan"] = "PELAJAR / MAHASISWA"
-    elif is_ktp:
-        data["tipe_dokumen"] = "KTP"
-
-    # Extract 16 digit sequences
     all_16 = re.findall(r'\b\d{16}\b', upper_text)
     if all_16:
-        if is_kk:
-            data["no_kk"] = all_16[0]
-            data["nomor_kk"] = all_16[0]
-            if len(all_16) > 1:
-                data["nik"] = all_16[1]
-        else:
-            data["nik"] = all_16[0]
+        data_kk["no_kk"] = all_16[0]
+        if len(all_16) > 1 and not data_kk["nik"]:
+            data_kk["nik"] = all_16[1]
 
-    # Check for NIS / NISN
-    nis_match = re.search(r'\b(?:NISN|NIS|NO\.?\s*INDUK)\s*[:=~?.\s]*(\d{5,12})\b', upper_text)
-    if nis_match:
-        data["nis"] = nis_match.group(1)
-        data["nisn"] = nis_match.group(1)
-
-    # Line by line extraction
     for line in lines:
-        upper = line.upper()
+        u = line.upper()
+        if not data_kk["nama"] and 'NAMA' in u and not any(k in u for k in ['KEPALA', 'KELUARGA', 'SEKOLAH']):
+            val = re.sub(r'^(?:.*NAMA(?:\s*LENGKAP)?\s*[:=~?.\s]*)', '', line, flags=re.IGNORECASE).strip()
+            val = re.sub(r'[^A-Za-z\s\.,\']', '', val).strip()
+            if len(val) >= 3:
+                data_kk["nama"] = val
 
-        # NAMA
-        if not data["nama"]:
-            if 'NAMA' in upper and not any(k in upper for k in ['SEKOLAH', 'IBU', 'AYAH', 'ORANG TUA', 'KOTA', 'DESA', 'GURU']):
-                val = re.sub(r'^(?:.*NAMA\s*(?:SISWA|LENGKAP|KEPALA\s*KELUARGA)?\s*[:=~?.\s]*|[:=~?.\s]+)', '', line, flags=re.IGNORECASE).strip()
-                val = re.sub(r'[^A-Za-z\s\.,\']', '', val).strip()
-                if len(val) >= 3 and not any(k in val.upper() for k in ['KEPALA', 'KELUARGA', 'KARTU', 'PELAJAR', 'SMP', 'SEKOLAH']):
-                    data["nama"] = val
+        if not data_kk["tempat_tanggal_lahir"] and any(k in u for k in ['TTL', 'TEMPAT', 'LAHIR']):
+            val = re.sub(r'^(?:.*(?:TEMPAT[ /,\.]*TGL\.?\s*LAHIR|TTL)\s*[:=~?.]*\s*)', '', line, flags=re.IGNORECASE).strip()
+            if len(val) >= 4:
+                data_kk["tempat_tanggal_lahir"] = val
 
-        # TTL / TEMPAT TGL LAHIR
-        if not data["tempat_tanggal_lahir"]:
-            if any(k in upper for k in ['TTL', 'TEMPAT', 'LAHIR', 'TPT/TGL']) and 'AGAMA' not in upper:
-                val = re.sub(r'^(?:.*(?:TTL|TEMPAT[ /,\.]*TGL\.?\s*LAHIR|TPT/TGL|LAHIR)\s*[:=~?.]*\s*)', '', line, flags=re.IGNORECASE).strip()
-                val = re.sub(r'^[=~?:\.\s]+', '', val).strip()
-                if val and len(val) >= 4:
-                    data["tempat_tanggal_lahir"] = val
-                    parts = val.split(',')
-                    if len(parts) >= 2:
-                        data["tempat_lahir"] = re.sub(r'[^A-Za-z\s]', '', parts[0]).strip().title()
-                        data["tanggal_lahir"] = normalize_indonesian_date(parts[1])
-                    else:
-                        d_norm = normalize_indonesian_date(val)
-                        data["tanggal_lahir"] = d_norm
-                        cand_p = re.sub(r'[^A-Za-z\s]', '', val.replace(d_norm, '')).strip().title()
-                        if cand_p:
-                            data["tempat_lahir"] = cand_p
+        if not data_kk["jenis_kelamin"] and 'KELAMIN' in u:
+            data_kk["jenis_kelamin"] = normalize_gender(line)
 
-        # JENIS KELAMIN
-        if not data["jenis_kelamin"] and any(k in upper for k in ['KELAMIN', 'JK']):
-            if 'PEREMPUAN' in upper or 'WANITA' in upper:
-                data["jenis_kelamin"] = "PEREMPUAN"
-            elif 'LAKI' in upper:
-                data["jenis_kelamin"] = "LAKI-LAKI"
+        if not data_kk["alamat"] and 'ALAMAT' in u:
+            val = re.sub(r'^(?:.*ALAMAT\s*[:=~?.]*\s*)', '', line, flags=re.IGNORECASE).strip()
+            if len(val) >= 3:
+                data_kk["alamat"] = val
 
-        # ALAMAT
-        if not data["alamat"] and 'ALAMAT' in upper:
-            val = re.sub(r'^(?:.*ALAMAT\s*(?:SISWA|TEMPAT\s*TINGGAL)?\s*[:=~?.]*\s*)', '', line, flags=re.IGNORECASE).strip()
-            val = re.sub(r'^[=~?:\.\s]+', '', val).strip()
-            if val and len(val) >= 3:
-                data["alamat"] = val
-
-        # RT / RW
-        if not data["rt_rw"] and ('RT' in upper and 'RW' in upper):
-            rt_m = re.search(r'(\d{1,3}\s*/\s*\d{1,3})', upper)
+        if not data_kk["rt_rw"] and ('RT' in u and 'RW' in u):
+            rt_m = re.search(r'(\d{1,3}\s*/\s*\d{1,3})', u)
             if rt_m:
-                data["rt_rw"] = rt_m.group(1).replace(' ', '')
+                data_kk["rt_rw"] = rt_m.group(1).replace(' ', '')
 
-        # KEL / DESA
-        if not data["kel_desa"] and any(k in upper for k in ['DESA', 'KELURAHAN', 'KEL.']):
-            kel_m = re.search(r'(?:DESA/KELURAHAN|KELURAHAN/DESA|DESA|KELURAHAN|KEL\.?)\s*[:\.]?\s*([A-Za-z0-9\s]+)', upper)
+        if not data_kk["kel_desa"] and any(k in u for k in ['DESA', 'KELURAHAN']):
+            kel_m = re.search(r'(?:DESA|KELURAHAN)\s*[:\.]?\s*([A-Za-z0-9\s]+)', u)
             if kel_m:
-                v = kel_m.group(1).strip()
-                v = re.split(r'(?:KEC|KAB|,|\.)', v)[0].strip().title()
-                if len(v) >= 2:
-                    data["kel_desa"] = v
+                data_kk["kel_desa"] = kel_m.group(1).strip().title()
 
-        # KECAMATAN
-        if not data["kecamatan"] and any(k in upper for k in ['KECAMATAN', 'KEC.']):
-            kec_m = re.search(r'(?:KECAMATAN|KEC\.?)\s*[:\.]?\s*([A-Za-z0-9\s]+)', upper)
+        if not data_kk["kecamatan"] and 'KECAMATAN' in u:
+            kec_m = re.search(r'KECAMATAN\s*[:\.]?\s*([A-Za-z0-9\s]+)', u)
             if kec_m:
-                v = kec_m.group(1).strip()
-                v = re.split(r'(?:KAB|KOTA|,|\.)', v)[0].strip().title()
-                if len(v) >= 2:
-                    data["kecamatan"] = v
+                data_kk["kecamatan"] = kec_m.group(1).strip().title()
 
-        # AGAMA
-        if not data["agama"] and 'AGAMA' in upper:
+        if not data_kk["agama"] and 'AGAMA' in u:
             for ag in ['ISLAM', 'KRISTEN', 'KATOLIK', 'HINDU', 'BUDDHA', 'KONGHUCU']:
-                if ag in upper:
-                    data["agama"] = ag
+                if ag in u:
+                    data_kk["agama"] = ag
                     break
 
-        # SEKOLAH ASAL
-        if not data["sekolah_asal"] and any(k in upper for k in ['SMP', 'MTS']):
-            for s_token in ['SMP', 'MTS']:
-                if s_token in upper:
-                    s_match = re.search(rf'({s_token}\s+[A-Za-z0-9\s]+)', upper)
-                    if s_match:
-                        cand = s_match.group(1).strip().title()
-                        cand = re.split(r'(?:JL|JALAN|KEC|KAB|,|\.)', cand, flags=re.IGNORECASE)[0].strip()
-                        data["sekolah_asal"] = cand
-                        break
-
-    # Fallback heuristic for gender and religion
-    if not data["jenis_kelamin"]:
-        if "LAKI-LAKI" in upper_text or "LAKI - LAKI" in upper_text:
-            data["jenis_kelamin"] = "LAKI-LAKI"
-        elif "PEREMPUAN" in upper_text or "WANITA" in upper_text:
-            data["jenis_kelamin"] = "PEREMPUAN"
-
-    if not data["agama"]:
-        for ag in ['ISLAM', 'KRISTEN', 'KATOLIK', 'HINDU', 'BUDDHA', 'KONGHUCU']:
-            if ag in upper_text:
-                data["agama"] = ag
-                break
-
-    if not data["tempat_tanggal_lahir"] and (data["tempat_lahir"] or data["tanggal_lahir"]):
-        data["tempat_tanggal_lahir"] = f"{data['tempat_lahir']}, {data['tanggal_lahir']}".strip(', ')
-
-    return data
+    return data_kk
 
 # ==========================================
 # 1. FUNGSI PROSES OCR
 # ==========================================
 @spaces.GPU
-def proses_ocr(gambar: Union[str, Image.Image, np.ndarray, None]) -> Dict[str, Any]:
+def proses_ocr(gambar: Union[str, Image.Image, np.ndarray, None], document_type: str = "KK") -> Dict[str, Any]:
     """
-    Memproses gambar dokumen identitas (KTP, KK, Kartu Pelajar) menggunakan Tesseract OCR.
-    Menghasilkan data terstruktur (NIK, Nama, Tanggal Lahir, Alamat, dll).
+    Memproses gambar dokumen sesuai document_type (KK, KARTU_PELAJAR, SKL_IJAZAH, AKTA_KELAHIRAN, KIP, PAS_FOTO).
     """
+    dt = (document_type or "KK").upper().replace(" ", "_")
+
+    if dt in ["PAS_FOTO", "FOTO"]:
+        return {
+            "skipOcr": True,
+            "documentType": "PAS_FOTO",
+            "text": "",
+            "parsed_data": None,
+            "detectedNik": None,
+            "confidence": "SKIPPED"
+        }
+
     if gambar is None:
         return {
             "error": "Tidak ada berkas gambar yang diunggah.",
+            "documentType": dt,
             "text": "",
             "parsed_data": {},
             "detectedNik": None,
@@ -276,7 +397,6 @@ def proses_ocr(gambar: Union[str, Image.Image, np.ndarray, None]) -> Dict[str, A
         }
 
     try:
-        # Konversi input ke numpy ndarray BGR untuk OpenCV
         if isinstance(gambar, str):
             cv_img = cv2.imread(gambar)
         elif isinstance(gambar, Image.Image):
@@ -289,6 +409,7 @@ def proses_ocr(gambar: Union[str, Image.Image, np.ndarray, None]) -> Dict[str, A
         else:
             return {
                 "error": "Format gambar tidak didukung.",
+                "documentType": dt,
                 "text": "",
                 "parsed_data": {},
                 "detectedNik": None,
@@ -311,26 +432,28 @@ def proses_ocr(gambar: Union[str, Image.Image, np.ndarray, None]) -> Dict[str, A
                     except Exception:
                         text_candidate = pytesseract.image_to_string(img_candidate, lang='eng', config=config_str)
 
-                parsed = parse_identity_document(text_candidate)
-                # Hitung skor kelengkapan field
-                score = sum(1 for v in parsed.values() if v and v != "UNKNOWN" and v != "-")
-                if parsed.get("nik"): score += 5
-                if parsed.get("nama"): score += 5
+                parsed = parse_document_by_type(text_candidate, doc_type=dt)
+                score = sum(1 for v in parsed.values() if v and v != "-")
+                if parsed.get("nama") or parsed.get("nama_lengkap") or parsed.get("nama_pemegang"):
+                    score += 5
+                if parsed.get("nik") or parsed.get("nisn") or parsed.get("nomor_kartu") or parsed.get("nomor_ijazah_nasional"):
+                    score += 5
 
                 if score > highest_score:
                     highest_score = score
                     best_text = text_candidate
                     best_parsed = parsed
 
-                if parsed.get("nama") and parsed.get("nik"):
+                if score >= 10:
                     break
             if highest_score >= 12:
                 break
 
         detected_nik = best_parsed.get("nik") or None
-        is_high_conf = bool(best_parsed.get("nama") and detected_nik)
+        is_high_conf = bool(highest_score >= 8)
 
         return {
+            "documentType": dt,
             "text": best_text.strip(),
             "parsed_data": best_parsed,
             "detectedNik": detected_nik,
@@ -340,6 +463,7 @@ def proses_ocr(gambar: Union[str, Image.Image, np.ndarray, None]) -> Dict[str, A
     except Exception as e:
         return {
             "error": f"Gagal mengekstraksi OCR: {str(e)}",
+            "documentType": dt,
             "text": "",
             "parsed_data": {},
             "detectedNik": None,
@@ -363,17 +487,13 @@ Program Keahlian / Jurusan:
 8. Teknik Pengelasan (Welding)
 
 Biaya Pendaftaran: Gratis (Rp 0). Biaya administrasi & daftar ulang dibayarkan saat verifikasi berkas langsung di kampus.
-Persyaratan Dokumen: Scan/Foto KTP/KIA atau Kartu Keluarga (KK), Pas Foto, Ijazah SMP/MTs atau SKL.
+Persyaratan Dokumen: Scan/Foto Kartu Keluarga (KK), Kartu Pelajar / KIA, SKL / Ijazah SMP, Pas Foto Resmi, dan Akta Kelahiran.
 Alur Pendaftaran: Isi Biodata -> Unggah Berkas & OCR -> Tunggu Verifikasi -> Cetak Kartu Peserta -> Ikuti Ujian CBT -> Cek Pengumuman Kelulusan.
 """
 
 @spaces.GPU
 def tanya_rag(pertanyaan: str) -> str:
-    """
-    Logika dasar chatbot asisten informasi SPMB SMK Muhammadiyah Sekampung berbasis RAG / Knowledge Base.
-    """
     q = (pertanyaan or '').lower().strip()
-
     if not q:
         return "Silakan ketik pertanyaan Anda seputar SPMB SMK Muhammadiyah Sekampung."
 
@@ -400,36 +520,18 @@ def tanya_rag(pertanyaan: str) -> str:
     if any(k in q for k in ["syarat", "dokumen", "berkas", "ktp", "kk", "ijazah", "upload"]):
         return (
             "Persyaratan berkas pendaftaran yang wajib diunggah:\n"
-            "• Scan/Foto KTP Calon Siswa / KIA atau Kartu Keluarga (KK)\n"
+            "• Scan/Foto Kartu Keluarga (KK)\n"
+            "• Scan/Foto Kartu Pelajar SMP / KIA\n"
             "• Scan/Foto Ijazah SMP/MTs atau Surat Keterangan Lulus (SKL)\n"
-            "• Pas Foto calon siswa terbaru.\n"
-            "Sistem kami dilengkapi teknologi OCR otomatis yang akan mengenali data berkas secara instan."
-        )
-
-    if any(k in q for k in ["ujian", "tes", "jadwal", "cbt", "kapan", "lokasi"]):
-        return (
-            "Jadwal dan ruang ujian CBT diatur oleh panitia setelah berkas diverifikasi. "
-            "Setelah status berkas Anda 'VALID', Anda dapat mencetak 'Kartu Peserta Ujian' langsung dari halaman dashboard peserta."
-        )
-
-    if any(k in q for k in ["seragam", "baju", "ukuran"]):
-        return (
-            "Ukuran seragam sekolah tersedia mulai dari ukuran S, M, L, XL, XXL, XXXL, hingga 4XL, "
-            "serta opsi ukuran kustom sesuai ukuran badan calon siswa."
-        )
-
-    if any(k in q for k in ["ekstra", "organisasi", "kegiatan", "ipm", "hw", "tapak suci"]):
-        return (
-            "SMK Muhammadiyah Sekampung menyediakan kegiatan organisasi & ekstrakurikuler yang lengkap: "
-            "Ikatan Pelajar Muhammadiyah (IPM), Hizbul Wathan (HW), Tapak Suci Putra Muhammadiyah, "
-            "Futsal, Bola Voli, Web Programming, Band, E-Sport, dan Jurnalistik."
+            "• Pas Foto calon siswa terbaru (formal tanpa OCR)\n"
+            "• Scan/Foto Akta Kelahiran Siswa.\n"
+            "Sistem kami dilengkapi teknologi OCR otomatis yang akan mengenali data berkas secara instan sesuai jenis dokumen."
         )
 
     return (
         f"Terima kasih atas pertanyaannya mengenai '{pertanyaan}'. "
         "Pendaftaran Siswa Baru (SPMB) SMK Muhammadiyah Sekampung sedang dibuka secara online. "
-        "Silakan lengkapi formulir pendaftaran dan unggah berkas Anda. "
-        "Jika ada pertanyaan lebih lanjut, Anda dapat menghubungi sekretariat panitia di 0813-7765-3555."
+        "Silakan lengkapi formulir pendaftaran dan unggah berkas Anda."
     )
 
 # ==========================================
@@ -437,21 +539,25 @@ def tanya_rag(pertanyaan: str) -> str:
 # ==========================================
 with gr.Blocks(title="SPMB MUSKA AI Engine") as demo:
     gr.Markdown("# 🚀 SPMB SMK Muhammadiyah Sekampung - AI Engine")
-    gr.Markdown("Layanan Microservice Kecerdasan Buatan untuk **Optical Character Recognition (OCR)** Dokumen Identitas dan **RAG Asisten Informasi SPMB**.")
+    gr.Markdown("Layanan Microservice Kecerdasan Buatan untuk **Optical Character Recognition (OCR)** Multi-Dokumen dan **RAG Asisten Informasi SPMB**.")
 
-    with gr.Tab("📄 OCR Dokumen Identitas"):
-        gr.Markdown("Unggah foto/scan dokumen KTP, Kartu Keluarga (KK), atau Kartu Pelajar untuk mengekstrak data teks dan identitas.")
+    with gr.Tab("📄 OCR Dokumen SPMB"):
+        gr.Markdown("Unggah foto/scan dokumen (KK, Kartu Pelajar, SKL/Ijazah, Akta Kelahiran, KIP, Pas Foto) untuk mengekstrak data teks dan identitas spesifik.")
         with gr.Row():
             with gr.Column():
-                input_image = gr.Image(type="pil", label="Unggah Dokumen (KTP / KK / Kartu Pelajar)")
+                input_image = gr.Image(type="pil", label="Unggah Dokumen")
+                input_type = gr.Dropdown(
+                    choices=["KK", "KARTU_PELAJAR", "SKL_IJAZAH", "AKTA_KELAHIRAN", "KIP", "PAS_FOTO"],
+                    value="KK",
+                    label="Pilih Jenis Dokumen"
+                )
                 btn_ocr = gr.Button("🔍 Proses Ekstraksi Dokumen", variant="primary")
             with gr.Column():
                 output_ocr = gr.JSON(label="Hasil Ekstraksi OCR (JSON)")
 
-        # Binding REST API dengan api_name="ocr"
         btn_ocr.click(
             fn=proses_ocr,
-            inputs=input_image,
+            inputs=[input_image, input_type],
             outputs=output_ocr,
             api_name="ocr"
         )
@@ -465,7 +571,6 @@ with gr.Blocks(title="SPMB MUSKA AI Engine") as demo:
             with gr.Column():
                 output_jawaban = gr.Textbox(lines=6, label="Jawaban Asisten SPMB")
 
-        # Binding REST API dengan api_name="rag"
         btn_rag.click(
             fn=tanya_rag,
             inputs=input_pertanyaan,

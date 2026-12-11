@@ -3,6 +3,10 @@ import { HttpService } from '@nestjs/axios';
 import { client, handle_file } from '@gradio/client';
 import FormData from 'form-data';
 import { firstValueFrom } from 'rxjs';
+import {
+  isNoOcrDocumentType,
+  normalizeDocumentType,
+} from '../dokumen/document-ocr.schema';
 
 @Injectable()
 export class AiIntegrationService {
@@ -27,26 +31,54 @@ export class AiIntegrationService {
   }
 
   /**
-   * Ekstraksi dokumen KTP menggunakan Gradio OCR di Hugging Face Private Space
-   * @param fileBuffer Buffer berkas dari multer
-   * @param mimeType Tipe MIME berkas (default: image/jpeg)
+   * Ekstraksi dokumen menggunakan Gradio OCR di Hugging Face Space dengan parameter documentType.
+   * Jika jenis dokumen adalah PAS_FOTO, OCR dilewati sepenuhnya.
    */
-  async extractKtp(fileBuffer: Buffer, mimeType: string = 'image/jpeg'): Promise<any> {
+  async extractDocument(
+    fileBuffer: Buffer,
+    mimeType: string = 'image/jpeg',
+    documentType: string = 'KK',
+  ): Promise<any> {
+    const canonicalType = normalizeDocumentType(documentType);
+
+    if (isNoOcrDocumentType(canonicalType)) {
+      return {
+        skipOcr: true,
+        documentType: 'PAS_FOTO',
+        text: '',
+        parsed_data: null,
+        detectedNik: null,
+        confidence: 'SKIPPED',
+      };
+    }
+
     if (!fileBuffer || !Buffer.isBuffer(fileBuffer)) {
       throw new HttpException(
-        'Buffer berkas KTP tidak valid atau kosong',
+        'Buffer berkas dokumen tidak valid atau kosong',
         HttpStatus.BAD_REQUEST,
       );
     }
 
     try {
-      this.logger.log(`Menghubungkan ke Hugging Face Space OCR (${process.env.HF_SPACE_URL || 'default'})...`);
+      this.logger.log(
+        `Menghubungkan ke Hugging Face Space OCR (${process.env.HF_SPACE_URL || 'default'}) untuk jenis ${canonicalType}...`,
+      );
       const app = await this.getGradioClient();
 
       const blob = new Blob([new Uint8Array(fileBuffer)], { type: mimeType });
       const payload = handle_file(blob);
 
-      const result: any = await app.predict('/ocr', [payload]);
+      let result: any;
+      try {
+        result = await app.predict('/ocr', [payload, canonicalType]);
+      } catch (twoArgErr: any) {
+        // Fallback kompatibilitas bila endpoint Gradio remote masih menerima 1 parameter [payload]
+        this.logger.debug(
+          `Fallback /ocr 1-argumen untuk ${canonicalType}: ${twoArgErr?.message || twoArgErr}`,
+        );
+        result = await app.predict('/ocr', [payload]);
+      }
+
       const ocrData = result?.data?.[0];
 
       if (!ocrData) {
@@ -63,23 +95,43 @@ export class AiIntegrationService {
     }
   }
 
-  async scanDocument(file: Express.Multer.File, studentNik?: string): Promise<any> {
-    // 1. Coba hubungi Hugging Face Private Space via extractKtp
+  async extractKtp(fileBuffer: Buffer, mimeType: string = 'image/jpeg'): Promise<any> {
+    return this.extractDocument(fileBuffer, mimeType, 'KK');
+  }
+
+  async scanDocument(
+    file: Express.Multer.File,
+    studentNik?: string,
+    documentType: string = 'KK',
+  ): Promise<any> {
+    const canonicalType = normalizeDocumentType(documentType);
+
+    if (isNoOcrDocumentType(canonicalType)) {
+      return {
+        skipOcr: true,
+        documentType: 'PAS_FOTO',
+        text: '',
+        parsed_data: null,
+        detectedNik: null,
+        confidence: 'SKIPPED',
+      };
+    }
+
+    // 1. Coba hubungi Hugging Face Space via extractDocument
     try {
       if (file.buffer) {
-        const ocrData = await this.extractKtp(file.buffer, file.mimetype);
+        const ocrData = await this.extractDocument(file.buffer, file.mimetype, canonicalType);
         if (ocrData) {
-          if (!ocrData.detectedNik && studentNik) {
-            ocrData.detectedNik = studentNik;
-            if (ocrData.parsed_data) {
-              ocrData.parsed_data.nik = studentNik;
-            }
-          }
-          return ocrData;
+          return {
+            ...ocrData,
+            documentType: canonicalType,
+          };
         }
       }
     } catch (hfErr: any) {
-      this.logger.warn(`Hugging Face Space OCR tidak merespon (${hfErr?.message || hfErr}). Menggunakan fallback lokal.`);
+      this.logger.warn(
+        `Hugging Face Space OCR tidak merespon (${hfErr?.message || hfErr}). Menggunakan fallback lokal.`,
+      );
     }
 
     // 2. Fallback: Microservice Python lokal di port 8000
@@ -89,6 +141,7 @@ export class AiIntegrationService {
         filename: file.originalname,
         contentType: file.mimetype,
       });
+      formData.append('document_type', canonicalType);
       if (studentNik) {
         formData.append('account_nik', studentNik);
       }
@@ -96,17 +149,21 @@ export class AiIntegrationService {
       const response = await firstValueFrom(
         this.httpService.post('http://localhost:8000/ocr/scan', formData, {
           headers: formData.getHeaders(),
-          timeout: 4000,
+          timeout: 4500,
         }),
       );
 
-      return response.data;
+      return {
+        ...response.data,
+        documentType: canonicalType,
+      };
     } catch (localErr: any) {
       this.logger.warn(`Local Python OCR offline: ${localErr?.message}`);
       return {
+        documentType: canonicalType,
         text: '',
-        parsed_data: { nik: studentNik || '' },
-        detectedNik: studentNik || null,
+        parsed_data: {},
+        detectedNik: null,
         confidence: 'LOW',
       };
     }
@@ -183,10 +240,11 @@ export class AiIntegrationService {
         question: cleanQuestion,
         answer:
           'Persyaratan berkas pendaftaran yang wajib diunggah:\n' +
-          '• Scan/Foto KTP Calon Siswa / KIA (akan diekstraksi NIK-nya oleh sistem OCR kami)\n' +
           '• Scan/Foto Kartu Keluarga (KK)\n' +
+          '• Scan/Foto Kartu Pelajar / KIA\n' +
           '• Scan/Foto Ijazah SMP/MTs atau Surat Keterangan Lulus (SKL)\n' +
-          '• Bukti transfer biaya pendaftaran.\n' +
+          '• Pas Foto Resmi 3x4\n' +
+          '• Akta Kelahiran.\n' +
           'Pastikan foto dokumen jelas dan terbaca agar verifikasi otomatis berjalan lancar.',
         source: 'Basis Pengetahuan Internal SPMB MUSKA',
       };
