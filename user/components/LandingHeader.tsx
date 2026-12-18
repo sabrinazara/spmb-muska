@@ -506,7 +506,7 @@ export default function LandingHeader({
               </Link>
 
               {/* Prominent Action Button */}
-              <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}>
+              <motion.div className="hidden lg:block" whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}>
                 <Link
                   href="/register"
                   onClick={handleAuthClick}
