@@ -305,7 +305,7 @@ export default function AdminAnalyticsDashboard() {
                         {dailyTrends.map((t) => (
                             <div key={t.tanggal} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60">
                                 <span className="text-slate-600 dark:text-slate-400 font-medium">{t.label}</span>
-                                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                <span className="font-bold text-emerald-600 dark:text-emerald-400">
                                     +{t.count} pendaftar
                                 </span>
                             </div>
@@ -352,7 +352,7 @@ export default function AdminAnalyticsDashboard() {
                                         <td className="py-3 px-3 font-semibold text-slate-900 dark:text-white">
                                             {p.namaLengkap || p.user?.nama || 'Calon Siswa'}
                                         </td>
-                                        <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-400">
+                                        <td className="py-3 px-3 font-medium     text-slate-600 dark:text-slate-400">
                                             {p.nisn}
                                         </td>
                                         <td className="py-3 px-3 font-medium text-slate-700 dark:text-slate-300">
