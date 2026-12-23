@@ -12,7 +12,7 @@ interface GisMapViewerProps {
 }
 
 // Pusat Acuan: SMK Muhammadiyah Sekampung, Lampung Timur
-const SEKOLAH_COORDS: [number, number] = [-5.1515, 105.4578];
+const SEKOLAH_COORDS: [number, number] = [-5.1349097, 105.430431];
 const SEKOLAH_NAMA = 'SMK Muhammadiyah Sekampung';
 
 // Hitung jarak haversine sederhana (dalam km)
