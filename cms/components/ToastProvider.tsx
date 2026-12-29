@@ -1,6 +1,14 @@
+
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, {
+    createContext,
+    useContext,
+    useState,
+    useEffect,
+    useCallback,
+} from 'react';
+
 import {
     CheckCircle2,
     Trash2,
@@ -8,13 +16,21 @@ import {
     XCircle,
     Info,
     X,
-    Sparkles,
     AlertCircle,
     RefreshCw,
-    Clock,
 } from 'lucide-react';
 
-export type ToastType = 'update' | 'change' | 'delete' | 'success' | 'error' | 'info';
+// ==========================================
+// TYPES
+// ==========================================
+
+export type ToastType =
+    | 'update'
+    | 'change'
+    | 'delete'
+    | 'success'
+    | 'error'
+    | 'info';
 
 export interface ToastItem {
     id: string;
@@ -24,6 +40,13 @@ export interface ToastItem {
     duration?: number;
     isClosing?: boolean;
     timestamp: string;
+}
+
+interface ToastOptions {
+    type?: ToastType;
+    title: string;
+    message?: string;
+    duration?: number;
 }
 
 export interface ConfirmDialogOptions {
@@ -37,12 +60,7 @@ export interface ConfirmDialogOptions {
 }
 
 interface ToastContextType {
-    showToast: (options: {
-        type?: ToastType;
-        title: string;
-        message?: string;
-        duration?: number;
-    }) => void;
+    showToast: (options: ToastOptions) => void;
     notifyUpdate: (message: string, title?: string) => void;
     notifyChange: (message: string, title?: string) => void;
     notifyDelete: (message: string, title?: string) => void;
@@ -51,71 +69,366 @@ interface ToastContextType {
     confirmAction: (options: ConfirmDialogOptions) => void;
 }
 
-const ToastContext = createContext<ToastContextType | undefined>(undefined);
+const ToastContext = createContext<ToastContextType | undefined>(
+    undefined
+);
 
-// Standalone event-based dispatcher for anywhere in the app
+// ==========================================
+// CONFIGURATION
+// ==========================================
+
+const TOAST_STYLES = {
+    update: {
+        icon: CheckCircle2,
+        style: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
+    },
+    change: {
+        icon: CheckCircle2,
+        style: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
+    },
+    success: {
+        icon: CheckCircle2,
+        style: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
+    },
+    delete: {
+        icon: Trash2,
+        style: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+    },
+    error: {
+        icon: XCircle,
+        style: 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400',
+    },
+    info: {
+        icon: Info,
+        style: 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400',
+    },
+} as const;
+
+const CONFIRM_STYLES = {
+    danger: {
+        icon: Trash2,
+        iconStyle:
+            'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400',
+        buttonStyle:
+            'bg-red-600 hover:bg-red-700 focus-visible:ring-red-500',
+    },
+    warning: {
+        icon: AlertTriangle,
+        iconStyle:
+            'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400',
+        buttonStyle:
+            'bg-amber-600 hover:bg-amber-700 focus-visible:ring-amber-500',
+    },
+    primary: {
+        icon: AlertCircle,
+        iconStyle:
+            'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
+        buttonStyle:
+            'bg-emerald-700 hover:bg-emerald-800 focus-visible:ring-emerald-500',
+    },
+} as const;
+
+// ==========================================
+// GLOBAL TOAST DISPATCHER
+// ==========================================
+
 export const cmsToast = {
-    show: (options: { type?: ToastType; title: string; message?: string; duration?: number }) => {
+    show: (options: ToastOptions) => {
         if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('cms:toast', { detail: options }));
+            window.dispatchEvent(
+                new CustomEvent('cms:toast', {
+                    detail: options,
+                })
+            );
         }
     },
-    update: (message: string, title: string = 'Pembaruan Data Berhasil') => {
-        cmsToast.show({ type: 'update', title, message });
+
+    update: (
+        message: string,
+        title = 'Pembaruan Data Berhasil'
+    ) => {
+        cmsToast.show({
+            type: 'update',
+            title,
+            message,
+        });
     },
-    change: (message: string, title: string = 'Perubahan Data Disimpan') => {
-        cmsToast.show({ type: 'change', title, message });
+
+    change: (
+        message: string,
+        title = 'Perubahan Data Disimpan'
+    ) => {
+        cmsToast.show({
+            type: 'change',
+            title,
+            message,
+        });
     },
-    delete: (message: string, title: string = 'Data Berhasil Dihapus') => {
-        cmsToast.show({ type: 'delete', title, message });
+
+    delete: (
+        message: string,
+        title = 'Data Berhasil Dihapus'
+    ) => {
+        cmsToast.show({
+            type: 'delete',
+            title,
+            message,
+        });
     },
-    success: (message: string, title: string = 'Berhasil Disimpan') => {
-        cmsToast.show({ type: 'success', title, message });
+
+    success: (
+        message: string,
+        title = 'Berhasil Disimpan'
+    ) => {
+        cmsToast.show({
+            type: 'success',
+            title,
+            message,
+        });
     },
-    error: (message: string, title: string = 'Terjadi Kesalahan') => {
-        cmsToast.show({ type: 'error', title, message });
+
+    error: (
+        message: string,
+        title = 'Terjadi Kesalahan'
+    ) => {
+        cmsToast.show({
+            type: 'error',
+            title,
+            message,
+        });
     },
+
+    info: (
+        message: string,
+        title = 'Informasi'
+    ) => {
+        cmsToast.show({
+            type: 'info',
+            title,
+            message,
+        });
+    },
+
     confirm: (options: ConfirmDialogOptions) => {
         if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('cms:confirm', { detail: options }));
+            window.dispatchEvent(
+                new CustomEvent('cms:confirm', {
+                    detail: options,
+                })
+            );
         }
     },
 };
 
-export function ToastProvider({ children }: { children: React.ReactNode }) {
-    const [toasts, setToasts] = useState<ToastItem[]>([]);
-    const [confirmState, setConfirmState] = useState<ConfirmDialogOptions | null>(null);
-    const [confirmLoading, setConfirmLoading] = useState(false);
+// ==========================================
+// TOAST NOTIFICATION CARD
+// ==========================================
 
-    // Dismiss a toast with top-sliding exit animation
-    const dismissToast = useCallback((id: string) => {
-        setToasts((prev) =>
-            prev.map((t) => (t.id === id ? { ...t, isClosing: true } : t))
+interface ToastCardProps {
+    toast: ToastItem;
+    onDismiss: (id: string) => void;
+    onRemove: (id: string) => void;
+}
+
+function ToastCard({
+    toast,
+    onDismiss,
+    onRemove,
+}: ToastCardProps) {
+    const config =
+        TOAST_STYLES[toast.type] || TOAST_STYLES.info;
+
+    const Icon = config.icon;
+
+    // Auto dismiss dan cleanup timer
+    useEffect(() => {
+        const timer = window.setTimeout(
+            () => {
+                if (toast.isClosing) {
+                    onRemove(toast.id);
+                } else {
+                    onDismiss(toast.id);
+                }
+            },
+            toast.isClosing
+                ? 180
+                : Math.max(0, toast.duration ?? 4200)
         );
 
-        // Remove from DOM after exit animation completes (320ms)
-        setTimeout(() => {
-            setToasts((prev) => prev.filter((t) => t.id !== id));
-        }, 320);
+        return () => {
+            window.clearTimeout(timer);
+        };
+    }, [
+        toast.id,
+        toast.duration,
+        toast.isClosing,
+        onDismiss,
+        onRemove,
+    ]);
+
+    return (
+        <div
+            className={`
+                pointer-events-auto
+                relative w-full shrink-0
+                overflow-hidden
+                rounded-lg
+                border border-slate-200
+                bg-white
+                shadow-lg shadow-slate-900/5
+                dark:border-slate-700
+                dark:bg-slate-900
+                dark:shadow-black/20
+                ${toast.isClosing
+                    ? 'animate-toast-out'
+                    : 'animate-toast-in'
+                }
+                motion-reduce:animate-none
+            `}
+        >
+            <div className="flex items-start gap-3 p-3 sm:p-3.5">
+
+                {/* Status Icon */}
+                <div
+                    className={`
+                        flex shrink-0
+                        h-8 w-8
+                        sm:h-9 sm:w-9
+                        items-center justify-center
+                        rounded-md
+                        ${config.style}
+                    `}
+                >
+                    <Icon
+                        className="h-[18px] w-[18px]"
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                    />
+                </div>
+
+                {/* Content */}
+                <div className="min-w-0 flex-1 py-0.5">
+                    <h4
+                        className="
+                            text-[13px] sm:text-sm
+                            font-semibold
+                            leading-snug
+                            text-slate-900
+                            dark:text-slate-100
+                            break-words
+                            [overflow-wrap:anywhere]
+                        "
+                    >
+                        {toast.title}
+                    </h4>
+
+                    {toast.message && (
+                        <p
+                            className="
+                                mt-1
+                                text-xs sm:text-[13px]
+                                leading-relaxed
+                                text-slate-500
+                                dark:text-slate-400
+                                break-words
+                                [overflow-wrap:anywhere]
+                            "
+                        >
+                            {toast.message}
+                        </p>
+                    )}
+                </div>
+
+                {/* Close Button */}
+                <button
+                    type="button"
+                    onClick={() => onDismiss(toast.id)}
+                    disabled={toast.isClosing}
+                    aria-label="Tutup notifikasi"
+                    className="
+                        flex shrink-0
+                        h-9 w-9
+                        sm:h-8 sm:w-8
+                        items-center justify-center
+                        rounded-md
+                        text-slate-400
+                        hover:bg-slate-100
+                        hover:text-slate-700
+                        dark:hover:bg-slate-800
+                        dark:hover:text-slate-200
+                        focus-visible:outline-none
+                        focus-visible:ring-2
+                        focus-visible:ring-emerald-500
+                        transition-colors
+                        cursor-pointer
+                    "
+                >
+                    <X
+                        className="h-4 w-4"
+                        strokeWidth={1.8}
+                    />
+                </button>
+
+            </div>
+        </div>
+    );
+}
+
+// ==========================================
+// TOAST PROVIDER
+// ==========================================
+
+export function ToastProvider({
+    children,
+}: {
+    children: React.ReactNode;
+}) {
+    const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+    const [confirmState, setConfirmState] =
+        useState<ConfirmDialogOptions | null>(null);
+
+    const [confirmLoading, setConfirmLoading] =
+        useState(false);
+
+    const confirmTitleId = React.useId();
+    const confirmDescriptionId = React.useId();
+
+    // Remove toast after exit animation
+    const removeToast = useCallback((id: string) => {
+        setToasts((prev) =>
+            prev.filter((toast) => toast.id !== id)
+        );
     }, []);
 
+    // Start toast exit animation
+    const dismissToast = useCallback((id: string) => {
+        setToasts((prev) =>
+            prev.map((toast) =>
+                toast.id === id
+                    ? { ...toast, isClosing: true }
+                    : toast
+            )
+        );
+    }, []);
+
+    // Show new toast
     const showToast = useCallback(
         ({
             type = 'update',
             title,
             message,
             duration = 4200,
-        }: {
-            type?: ToastType;
-            title: string;
-            message?: string;
-            duration?: number;
-        }) => {
-            const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-            const timeStr = new Date().toLocaleTimeString('id-ID', {
-                hour: '2-digit',
-                minute: '2-digit',
-            });
+        }: ToastOptions) => {
+            const id = `toast-${Date.now()}-${Math.random()
+                .toString(36)
+                .substring(2, 9)}`;
+
+            const timestamp =
+                new Date().toLocaleTimeString('id-ID', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                });
 
             const newToast: ToastItem = {
                 id,
@@ -124,87 +437,110 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 message,
                 duration,
                 isClosing: false,
-                timestamp: timeStr,
+                timestamp,
             };
 
-            // Limit to max 4 concurrent toasts
-            setToasts((prev) => [newToast, ...prev.slice(0, 3)]);
-
-            // Auto dismiss timer
-            setTimeout(() => {
-                dismissToast(id);
-            }, duration);
+            // Maksimal 4 notifikasi dalam satu waktu
+            setToasts((prev) => [
+                newToast,
+                ...prev.slice(0, 3),
+            ]);
         },
-        [dismissToast]
+        []
     );
 
+    // ==========================================
+    // NOTIFICATION HELPERS
+    // ==========================================
+
     const notifyUpdate = useCallback(
-        (message: string, title: string = 'Pembaruan Data Berhasil') => {
-            showToast({ type: 'update', title, message });
+        (
+            message: string,
+            title = 'Pembaruan Data Berhasil'
+        ) => {
+            showToast({
+                type: 'update',
+                title,
+                message,
+            });
         },
         [showToast]
     );
 
     const notifyChange = useCallback(
-        (message: string, title: string = 'Perubahan Data Disimpan') => {
-            showToast({ type: 'change', title, message });
+        (
+            message: string,
+            title = 'Perubahan Data Disimpan'
+        ) => {
+            showToast({
+                type: 'change',
+                title,
+                message,
+            });
         },
         [showToast]
     );
 
     const notifyDelete = useCallback(
-        (message: string, title: string = 'Data Berhasil Dihapus') => {
-            showToast({ type: 'delete', title, message });
+        (
+            message: string,
+            title = 'Data Berhasil Dihapus'
+        ) => {
+            showToast({
+                type: 'delete',
+                title,
+                message,
+            });
         },
         [showToast]
     );
 
     const notifySuccess = useCallback(
-        (message: string, title: string = 'Berhasil Disimpan') => {
-            showToast({ type: 'success', title, message });
+        (
+            message: string,
+            title = 'Berhasil Disimpan'
+        ) => {
+            showToast({
+                type: 'success',
+                title,
+                message,
+            });
         },
         [showToast]
     );
 
     const notifyError = useCallback(
-        (message: string, title: string = 'Gagal Menyimpan Data') => {
-            showToast({ type: 'error', title, message });
+        (
+            message: string,
+            title = 'Gagal Menyimpan Data'
+        ) => {
+            showToast({
+                type: 'error',
+                title,
+                message,
+            });
         },
         [showToast]
     );
 
-    const confirmAction = useCallback((options: ConfirmDialogOptions) => {
-        setConfirmState(options);
-    }, []);
+    // ==========================================
+    // CONFIRMATION HANDLERS
+    // ==========================================
 
-    // Listen to custom window events for global cross-component dispatch
-    useEffect(() => {
-        const handleToastEvent = (e: Event) => {
-            const customEvent = e as CustomEvent;
-            if (customEvent.detail) {
-                showToast(customEvent.detail);
+    const confirmAction = useCallback(
+        (options: ConfirmDialogOptions) => {
+            if (!confirmLoading) {
+                setConfirmState(options);
             }
-        };
-
-        const handleConfirmEvent = (e: Event) => {
-            const customEvent = e as CustomEvent;
-            if (customEvent.detail) {
-                confirmAction(customEvent.detail);
-            }
-        };
-
-        window.addEventListener('cms:toast', handleToastEvent);
-        window.addEventListener('cms:confirm', handleConfirmEvent);
-
-        return () => {
-            window.removeEventListener('cms:toast', handleToastEvent);
-            window.removeEventListener('cms:confirm', handleConfirmEvent);
-        };
-    }, [showToast, confirmAction]);
+        },
+        [confirmLoading]
+    );
 
     const handleConfirmSubmit = async () => {
-        if (!confirmState) return;
+        if (!confirmState || confirmLoading) return;
+
         setConfirmLoading(true);
+
         try {
             await confirmState.onConfirm();
             setConfirmState(null);
@@ -215,12 +551,110 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         }
     };
 
-    const handleConfirmCancel = () => {
-        if (confirmState?.onCancel) {
-            confirmState.onCancel();
-        }
+    const handleConfirmCancel = useCallback(() => {
+        if (confirmLoading) return;
+
+        confirmState?.onCancel?.();
         setConfirmState(null);
-    };
+    }, [confirmState, confirmLoading]);
+
+    // ==========================================
+    // GLOBAL EVENT LISTENERS
+    // ==========================================
+
+    useEffect(() => {
+        const handleToastEvent = (event: Event) => {
+            const customEvent =
+                event as CustomEvent<ToastOptions>;
+
+            if (customEvent.detail) {
+                showToast(customEvent.detail);
+            }
+        };
+
+        const handleConfirmEvent = (event: Event) => {
+            const customEvent =
+                event as CustomEvent<ConfirmDialogOptions>;
+
+            if (customEvent.detail) {
+                confirmAction(customEvent.detail);
+            }
+        };
+
+        window.addEventListener(
+            'cms:toast',
+            handleToastEvent
+        );
+
+        window.addEventListener(
+            'cms:confirm',
+            handleConfirmEvent
+        );
+
+        return () => {
+            window.removeEventListener(
+                'cms:toast',
+                handleToastEvent
+            );
+
+            window.removeEventListener(
+                'cms:confirm',
+                handleConfirmEvent
+            );
+        };
+    }, [showToast, confirmAction]);
+
+    // Lock body scroll when confirmation is open
+    const isConfirmOpen = Boolean(confirmState);
+
+    useEffect(() => {
+        if (!isConfirmOpen) return;
+
+        const previousOverflow =
+            document.body.style.overflow;
+
+        document.body.style.overflow = 'hidden';
+
+        return () => {
+            document.body.style.overflow =
+                previousOverflow;
+        };
+    }, [isConfirmOpen]);
+
+    // Close confirmation using Escape
+    useEffect(() => {
+        if (!confirmState) return;
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (
+                event.key === 'Escape' &&
+                !confirmLoading
+            ) {
+                handleConfirmCancel();
+            }
+        };
+
+        window.addEventListener(
+            'keydown',
+            handleKeyDown
+        );
+
+        return () => {
+            window.removeEventListener(
+                'keydown',
+                handleKeyDown
+            );
+        };
+    }, [
+        confirmState,
+        confirmLoading,
+        handleConfirmCancel,
+    ]);
+
+    const confirmConfig =
+        CONFIRM_STYLES[confirmState?.type ?? 'primary'];
+
+    const ConfirmIcon = confirmConfig.icon;
 
     return (
         <ToastContext.Provider
@@ -236,203 +670,247 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         >
             {children}
 
-            {/* ========================================================
-                TOP-RIGHT FLOATING TOAST CONTAINER (SUDUT KANAN ATAS)
-                ANIMASI DARI ATAS KE BAWAH, CLOSE KE ATAS
-            ======================================================== */}
+            {/* ======================================
+                TOAST NOTIFICATIONS
+            ====================================== */}
+
             <div
                 aria-live="polite"
-                className="fixed top-5 right-5 z-[99999] flex flex-col gap-3 max-w-sm sm:max-w-md w-full pointer-events-none px-3 sm:px-0"
+                aria-relevant="additions"
+                className="
+                    fixed
+                    top-[max(12px,env(safe-area-inset-top))]
+                    left-3 right-3
+                    sm:top-5
+                    sm:left-auto
+                    sm:right-5
+                    sm:w-[380px]
+                    z-[99999]
+                    flex flex-col gap-2
+                    max-h-[85dvh]
+                    overflow-y-auto
+                    pointer-events-none
+                    p-1
+                "
             >
-                {toasts.map((toast) => {
-                    const isUpdate = toast.type === 'update';
-                    const isChange = toast.type === 'change';
-                    const isDelete = toast.type === 'delete';
-                    const isError = toast.type === 'error';
-                    const isSuccess = toast.type === 'success';
-
-                    // Color Schemes
-                    let accentGradient = 'from-emerald-500 to-teal-400';
-                    let iconBg = 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25';
-                    let badgeBg = 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20';
-                    let badgeLabel = 'PEMBARUAN DATA';
-                    let IconComponent = CheckCircle2;
-
-                    if (isDelete) {
-                        accentGradient = 'from-rose-500 via-rose-600 to-amber-500';
-                        iconBg = 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25';
-                        badgeBg = 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20';
-                        badgeLabel = 'PENGHAPUSAN DATA';
-                        IconComponent = Trash2;
-                    } else if (isChange) {
-                        accentGradient = 'from-teal-500 to-cyan-400';
-                        iconBg = 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/25';
-                        badgeBg = 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/20';
-                        badgeLabel = 'PERUBAHAN DATA';
-                        IconComponent = RefreshCw;
-                    } else if (isError) {
-                        accentGradient = 'from-rose-600 to-red-500';
-                        iconBg = 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25';
-                        badgeBg = 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20';
-                        badgeLabel = 'GAGAL / ERROR';
-                        IconComponent = XCircle;
-                    } else if (isSuccess) {
-                        accentGradient = 'from-emerald-500 via-teal-500 to-green-400';
-                        iconBg = 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25';
-                        badgeBg = 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20';
-                        badgeLabel = 'BERHASIL DISIMPAN';
-                        IconComponent = CheckCircle2;
-                    }
-
-                    return (
-                        <div
-                            key={toast.id}
-                            className={`pointer-events-auto relative w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-950/25 dark:shadow-slate-950/60 overflow-hidden transition-all duration-300 ${
-                                toast.isClosing ? 'animate-toast-out' : 'animate-toast-in'
-                            }`}
-                            style={{
-                                transformOrigin: 'top center',
-                            }}
-                        >
-                            {/* Top Strip Accent Gradient */}
-                            <div className={`h-1.5 w-full bg-gradient-to-r ${accentGradient}`} />
-
-                            <div className="p-3.5 sm:p-4">
-                                <div className="flex items-start gap-3">
-                                    {/* Icon Badge */}
-                                    <div
-                                        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 border ${iconBg} shadow-xs`}
-                                    >
-                                        <IconComponent className="w-5 h-5 animate-pulse" />
-                                    </div>
-
-                                    {/* Content */}
-                                    <div className="flex-1 min-w-0 pr-1">
-                                        <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                            <span
-                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${badgeBg}`}
-                                            >
-                                                {badgeLabel}
-                                            </span>
-                                            <span className="text-[10px] text-slate-400 flex items-center gap-1 ml-auto">
-                                                <Clock className="w-3 h-3" />
-                                                <span>{toast.timestamp}</span>
-                                            </span>
-                                        </div>
-
-                                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-tight">
-                                            {toast.title}
-                                        </h4>
-
-                                        {toast.message && (
-                                            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed break-words">
-                                                {toast.message}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    {/* Close Button (X) - Closes to Top */}
-                                    <button
-                                        type="button"
-                                        onClick={() => dismissToast(toast.id)}
-                                        className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
-                                        aria-label="Tutup notifikasi"
-                                    >
-                                        <X className="w-4 h-4" />
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Animated Auto-dismiss Progress Bar */}
-                            <div className="h-0.5 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                                <div
-                                    className={`h-full bg-gradient-to-r ${accentGradient}`}
-                                    style={{
-                                        animation: `toast-progress ${toast.duration || 4200}ms linear forwards`,
-                                    }}
-                                />
-                            </div>
-                        </div>
-                    );
-                })}
+                {toasts.map((toast) => (
+                    <ToastCard
+                        key={toast.id}
+                        toast={toast}
+                        onDismiss={dismissToast}
+                        onRemove={removeToast}
+                    />
+                ))}
             </div>
 
-            {/* ========================================================
-                GLOBAL CONFIRMATION MODAL
-                Untuk mengonfirmasi pembaruan/penghapusan sebelum diproses
-            ======================================================== */}
+            {/* ======================================
+                CONFIRMATION DIALOG
+            ====================================== */}
+
             {confirmState && (
-                <div className="fixed inset-0 z-[99998] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+                <div
+                    className="
+                        fixed inset-0
+                        z-[99998]
+                        flex items-center justify-center
+                        p-4 sm:p-6
+                    "
+                >
+                    {/* Backdrop */}
                     <div
                         onClick={handleConfirmCancel}
-                        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200"
+                        className="
+                            absolute inset-0
+                            bg-black/50
+                            backdrop-blur-sm
+                            animate-in fade-in
+                            duration-200
+                            motion-reduce:animate-none
+                        "
                     />
 
+                    {/* Dialog */}
                     <div
-                        className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7 z-10 animate-in zoom-in-95 duration-200 overflow-hidden"
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby={confirmTitleId}
+                        aria-describedby={
+                            confirmDescriptionId
+                        }
+                        className="
+                            relative z-10
+                            w-full max-w-md
+                            max-h-[calc(100dvh-2rem)]
+                            overflow-y-auto
+                            rounded-xl
+                            border border-slate-200
+                            bg-white
+                            shadow-xl
+                            dark:border-slate-700
+                            dark:bg-slate-900
+                            animate-in fade-in zoom-in-95
+                            duration-200
+                            motion-reduce:animate-none
+                        "
                     >
-                        <div
-                            className={`h-1.5 absolute top-0 left-0 right-0 ${
-                                confirmState.type === 'danger'
-                                    ? 'bg-rose-500'
-                                    : confirmState.type === 'warning'
-                                    ? 'bg-amber-500'
-                                    : 'bg-emerald-500'
-                            }`}
-                        />
+                        <div className="p-5 sm:p-6">
 
-                        <div className="flex items-start gap-4">
-                            <div
-                                className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                                    confirmState.type === 'danger'
-                                        ? 'bg-rose-500/15 text-rose-500 border border-rose-500/25'
-                                        : confirmState.type === 'warning'
-                                        ? 'bg-amber-500/15 text-amber-500 border border-amber-500/25'
-                                        : 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/25'
-                                }`}
+                            {/* Header */}
+                            <div className="flex items-start justify-between mb-4">
+                                <div
+                                    className={`
+                                        flex h-11 w-11
+                                        items-center
+                                        justify-center
+                                        rounded-lg
+                                        ${confirmConfig.iconStyle}
+                                    `}
+                                >
+                                    <ConfirmIcon
+                                        className="h-5 w-5"
+                                        strokeWidth={1.8}
+                                    />
+                                </div>
+
+                                <button
+                                    type="button"
+                                    disabled={confirmLoading}
+                                    onClick={
+                                        handleConfirmCancel
+                                    }
+                                    aria-label="Tutup konfirmasi"
+                                    className="
+                                        flex h-8 w-8
+                                        items-center
+                                        justify-center
+                                        rounded-md
+                                        text-slate-400
+                                        hover:bg-slate-100
+                                        hover:text-slate-700
+                                        dark:hover:bg-slate-800
+                                        dark:hover:text-slate-200
+                                        transition-colors
+                                        cursor-pointer
+                                        disabled:opacity-50
+                                        disabled:cursor-not-allowed
+                                    "
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            </div>
+
+                            {/* Content */}
+                            <h3
+                                id={confirmTitleId}
+                                className="
+                                    text-base sm:text-lg
+                                    font-semibold
+                                    text-slate-900
+                                    dark:text-white
+                                    leading-snug
+                                    break-words
+                                "
                             >
-                                {confirmState.type === 'danger' ? (
-                                    <Trash2 className="w-6 h-6" />
-                                ) : confirmState.type === 'warning' ? (
-                                    <AlertTriangle className="w-6 h-6" />
-                                ) : (
-                                    <AlertCircle className="w-6 h-6" />
-                                )}
-                            </div>
+                                {confirmState.title}
+                            </h3>
 
-                            <div className="flex-1">
-                                <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug">
-                                    {confirmState.title}
-                                </h3>
-                                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-                                    {confirmState.message}
-                                </p>
-                            </div>
+                            <p
+                                id={confirmDescriptionId}
+                                className="
+                                    mt-2
+                                    text-sm
+                                    leading-relaxed
+                                    whitespace-pre-wrap
+                                    break-words
+                                    [overflow-wrap:anywhere]
+                                    text-slate-500
+                                    dark:text-slate-400
+                                "
+                            >
+                                {confirmState.message}
+                            </p>
                         </div>
 
-                        <div className="mt-6 flex items-center justify-end gap-2.5">
+                        {/* Footer Actions */}
+                        <div
+                            className="
+                                flex flex-col-reverse
+                                sm:flex-row
+                                sm:items-center
+                                sm:justify-end
+                                gap-2
+                                px-5 py-4 sm:px-6
+                                border-t border-slate-200
+                                bg-slate-50
+                                dark:border-slate-800
+                                dark:bg-slate-900
+                            "
+                        >
                             <button
                                 type="button"
                                 disabled={confirmLoading}
                                 onClick={handleConfirmCancel}
-                                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
+                                className="
+                                    w-full sm:w-auto
+                                    px-4 py-2.5
+                                    rounded-md
+                                    border border-slate-200
+                                    bg-white
+                                    text-sm font-medium
+                                    text-slate-700
+                                    hover:bg-slate-100
+                                    dark:border-slate-700
+                                    dark:bg-slate-800
+                                    dark:text-slate-300
+                                    dark:hover:bg-slate-700
+                                    transition-colors
+                                    cursor-pointer
+                                    disabled:opacity-50
+                                    disabled:cursor-not-allowed
+                                "
                             >
-                                {confirmState.cancelLabel || 'Batal'}
+                                {confirmState.cancelLabel ||
+                                    'Batal'}
                             </button>
+
                             <button
                                 type="button"
                                 disabled={confirmLoading}
                                 onClick={handleConfirmSubmit}
-                                className={`px-5 py-2.5 rounded-xl text-white text-xs font-bold uppercase tracking-wider transition shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50 ${
-                                    confirmState.type === 'danger'
-                                        ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
-                                        : confirmState.type === 'warning'
-                                        ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
-                                        : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
-                                }`}
+                                className={`
+                                    w-full sm:w-auto
+                                    flex items-center
+                                    justify-center gap-2
+                                    px-4 py-2.5
+                                    rounded-md
+                                    text-sm font-medium
+                                    text-white
+                                    transition-colors
+                                    focus-visible:outline-none
+                                    focus-visible:ring-2
+                                    focus-visible:ring-offset-2
+                                    cursor-pointer
+                                    disabled:opacity-60
+                                    disabled:cursor-not-allowed
+                                    ${confirmConfig.buttonStyle}
+                                `}
                             >
-                                {confirmLoading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                                <span>{confirmState.confirmLabel || 'Ya, Konfirmasi'}</span>
+                                {confirmLoading && (
+                                    <RefreshCw
+                                        className="
+                                            h-4 w-4
+                                            animate-spin
+                                            motion-reduce:animate-none
+                                        "
+                                    />
+                                )}
+
+                                <span>
+                                    {confirmLoading
+                                        ? 'Memproses...'
+                                        : confirmState.confirmLabel ||
+                                        'Ya, Konfirmasi'}
+                                </span>
                             </button>
                         </div>
                     </div>
@@ -442,10 +920,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     );
 }
 
-export function useToast() {
+// ==========================================
+// TOAST HOOK
+// ==========================================
+
+export function useToast(): ToastContextType {
     const context = useContext(ToastContext);
+
     if (!context) {
-        // Fallback to event-based dispatcher if used outside provider
         return {
             showToast: cmsToast.show,
             notifyUpdate: cmsToast.update,
@@ -456,5 +938,6 @@ export function useToast() {
             confirmAction: cmsToast.confirm,
         };
     }
+
     return context;
 }

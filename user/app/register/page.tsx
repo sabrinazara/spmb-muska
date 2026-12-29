@@ -146,7 +146,7 @@ export default function RegisterPage() {
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-500 shadow-xs transition group"
                 >
                     <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
-                    <span>Kembali ke Beranda</span>
+                    <span>Kembali</span>
                 </Link>
 
                 {/* Tombol Darkmode & Lightmode */}
@@ -214,11 +214,10 @@ export default function RegisterPage() {
                             {/* Alert Notice */}
                             {message && (
                                 <div
-                                    className={`p-3.5 rounded-2xl text-xs sm:text-sm font-medium mb-5 transition-all ${
-                                        message.type === 'success'
-                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800'
-                                            : 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-800'
-                                    }`}
+                                    className={`p-3.5 rounded-2xl text-xs sm:text-sm font-medium mb-5 transition-all ${message.type === 'success'
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800'
+                                        : 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-800'
+                                        }`}
                                 >
                                     <div className="flex items-start gap-2.5">
                                         {message.type === 'success' ? (
@@ -311,7 +310,7 @@ export default function RegisterPage() {
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                     <div>
                                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                            NIK (16 Digit KTP/KK)
+                                            NIK (Nomor Induk Keluarga)
                                         </label>
                                         <div className="relative">
                                             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -325,14 +324,14 @@ export default function RegisterPage() {
                                                 value={formData.nik}
                                                 onChange={handleChange}
                                                 placeholder="16 digit NIK"
-                                                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition font-mono text-sm"
+                                                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition text-mediumw-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition text-sm font-medium"
                                             />
                                         </div>
                                     </div>
 
                                     <div>
                                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                            NISN (10 Digit Resmi)
+                                            NIS/NISN
                                         </label>
                                         <div className="relative">
                                             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -345,8 +344,8 @@ export default function RegisterPage() {
                                                 maxLength={10}
                                                 value={formData.nisn}
                                                 onChange={handleChange}
-                                                placeholder="10 digit NISN"
-                                                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition font-mono text-sm"
+                                                placeholder="10 digit NIS/NISN"
+                                                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition text-sm font-medium"
                                             />
                                         </div>
                                     </div>
@@ -354,7 +353,7 @@ export default function RegisterPage() {
 
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300    mb-1">
-                                        Pilihan Program Keahlian (8 Jurusan)
+                                        Pilihan Program Keahlian
                                     </label>
                                     <div className="relative">
                                         <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -390,7 +389,7 @@ export default function RegisterPage() {
                                         </>
                                     ) : (
                                         <>
-                                            <span>Daftar Akun SPMB</span>
+                                            <span>Daftar Akun</span>
                                             <ArrowRight className="w-4 h-4" />
                                         </>
                                     )}

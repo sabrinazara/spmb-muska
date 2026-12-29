@@ -33,7 +33,11 @@ const QUICK_QUESTIONS = [
 
 export default function ChatbotRAG() {
     const [isOpen, setIsOpen] = useState(false);
-    const [showHint, setShowHint] = useState(true);
+
+    const [chatbotSide, setChatbotSide] = useState<
+        'left' | 'right'
+    >('right');
+
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [messages, setMessages] = useState<Message[]>([
@@ -107,23 +111,39 @@ export default function ChatbotRAG() {
     };
 
     return (
-        <div className="fixed bottom-2 right-3 sm:bottom-3 sm:right-5 z-50 font-sans">
+        <div className="font-sans">
             {/* FLOATING LAUNCHER: LOTTIE CHATBOT */}
-            {!isOpen && (
-                <button
-                    type="button"
+            {/* FLOATING LAUNCHER: DRAGGABLE CHATBOT */}
+            <div
+                aria-hidden={isOpen}
+                className={isOpen ? 'invisible pointer-events-none' : ''}
+            >
+                <ChatbotLottie
+                    className="w-20 h-20 sm:w-22 sm:h-22 drop-shadow-xl"
                     onClick={() => setIsOpen(true)}
-                    className="cursor-pointer transition-transform duration-300 hover:scale-110 active:scale-95 drop-shadow-2xl focus:outline-none"
-                    aria-label="Tanya di Sini - Asisten AI SPMB"
-                    title="Tanya di Sini - Asisten AI SPMB"
-                >
-                    <ChatbotLottie className="w-20 h-20 sm:w-22 sm:h-22" />
-                </button>
-            )}
+                    onSideChange={setChatbotSide}
+                />
+            </div>
 
-            {/* EXPANDED MINIMALIST & SLEEK CHAT CARD */}
+            {/* EXPANDED CHAT CARD */}
             {isOpen && (
-                <div className="w-[calc(100vw-32px)] sm:w-[360px] max-w-[360px] h-[480px] max-h-[80vh] bg-white dark:bg-slate-950 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                <div
+                    className={`
+            fixed bottom-3 sm:bottom-5 z-[1001]
+            ${chatbotSide === 'left'
+                            ? 'left-3 sm:left-5'
+                            : 'right-3 sm:right-5'
+                        }
+            w-[calc(100vw-32px)]
+            sm:w-[360px] max-w-[360px]
+            h-[480px] max-h-[80dvh]
+            bg-white dark:bg-slate-950
+            rounded-3xl shadow-2xl
+            border border-slate-200 dark:border-slate-800
+            flex flex-col overflow-hidden
+            animate-in fade-in zoom-in-95 duration-200
+        `}
+                >
                     {/* MINIMALIST HEADER */}
                     <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800 shrink-0">
                         <div className="flex items-center gap-2.5">
@@ -183,8 +203,8 @@ export default function ChatbotRAG() {
                             >
                                 <div
                                     className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed shadow-2xs whitespace-pre-wrap ${msg.sender === 'user'
-                                            ? 'bg-emerald-600 text-white rounded-br-2xs font-medium'
-                                            : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-bl-2xs'
+                                        ? 'bg-emerald-600 text-white rounded-br-2xs font-medium'
+                                        : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-bl-2xs'
                                         }`}
                                 >
                                     {msg.text}
