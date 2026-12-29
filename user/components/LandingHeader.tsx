@@ -22,6 +22,7 @@ import {
   Calendar,
   Image as ImageIcon,
   Phone,
+  ClipboardCheck,
 } from 'lucide-react';
 import { API_ENDPOINTS, resolveMediaUrl } from '@/lib/api';
 import RegistrationClosedModal from './RegistrationClosedModal';
@@ -457,6 +458,21 @@ export default function LandingHeader({
                     </Link>
 
                     <Link
+                      href="/cek-status"
+                      className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors group/item"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <ClipboardCheck className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-xs text-slate-900 dark:text-white group-hover/item:text-emerald-600 dark:group-hover/item:text-emerald-400">
+                          Status Pendaftaran
+                        </div>
+                        <div className="text-[10px] text-slate-400">Cek progres pemberkasan &amp; validasi</div>
+                      </div>
+                    </Link>
+
+                    <Link
                       href="/pengumuman"
                       className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors group/item"
                     >
@@ -681,6 +697,14 @@ export default function LandingHeader({
                       >
                         <ImageIcon className="w-3.5 h-3.5 text-emerald-600" />
                         <span>Galeri Foto Dokumentasi</span>
+                      </Link>
+                      <Link
+                        href="/cek-status"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex items-center gap-2.5 p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-emerald-600"
+                      >
+                        <ClipboardCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Status Pendaftaran &amp; Berkas</span>
                       </Link>
                       <Link
                         href="/pengumuman"
