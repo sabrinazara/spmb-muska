@@ -57,6 +57,7 @@ export const API_ENDPOINTS = {
         RINGKASAN_FORMULIR: `${API_BASE_URL}/pendaftaran/ringkasan-formulir`,
         PENGUMUMAN: `${API_BASE_URL}/pendaftaran/pengumuman`,
         CEK_KELULUSAN: `${API_BASE_URL}/pendaftaran/cek-kelulusan`,
+        CEK_STATUS_PUBLIC: (keyword: string) => `${API_BASE_URL}/pendaftaran/cek-status?keyword=${encodeURIComponent(keyword)}`,
         DOWNLOAD_SKL: (keyword: string) => `${API_BASE_URL}/pendaftaran/surat-kelulusan-pdf?keyword=${encodeURIComponent(keyword)}`,
     },
 

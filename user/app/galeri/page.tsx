@@ -145,9 +145,6 @@ export default function GaleriListPage() {
 
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
               <div className="space-y-2 max-w-2xl">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
-                  <span>Dokumentasi Visual Kampus</span>
-                </div>
                 <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                   Galeri Foto & Aktivitas Sekolah
                 </h1>
@@ -264,10 +261,6 @@ export default function GaleriListPage() {
                         />
                         <span className="absolute top-3 left-3 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white shadow-xs">
                           {item.kategori || 'Galeri'}
-                        </span>
-                        <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/60 backdrop-blur-md text-white border border-white/20 flex items-center gap-1.5">
-                          <ImageIcon className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>{totalPhotos} Foto</span>
                         </span>
                       </div>
 

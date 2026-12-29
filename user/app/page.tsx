@@ -476,7 +476,7 @@ export default function HomePage() {
                       className="max-w-3xl space-y-3 sm:space-y-4"
                     >
                       <motion.div variants={fadeInUp}>
-                        <div className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-emerald-600/30 border border-emerald-400/40 text-emerald-300 text-[11px] sm:text-xs font-extrabold uppercase tracking-widest backdrop-blur-xs shadow-lg">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-emerald-600/30 border border-emerald-400/40 text-emerald-300 text-[11px] sm:text-xs font-extrabold backdrop-blur-xs shadow-lg">
                           <span>{sliders[currentSlide].badgeText || `Penerimaan Siswa Baru TA ${data?.settings?.tahunAjaran || '2026/2027'}`}</span>
                         </div>
                       </motion.div>
@@ -509,7 +509,7 @@ export default function HomePage() {
                                 handleAuthClick(e, target);
                               }
                             }}
-                            className="px-5 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-[11px] sm:text-xs uppercase tracking-wider shadow-xl hover:shadow-2xl transition flex items-center gap-2 cursor-pointer"
+                            className="px-5 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-[11px] sm:text-xs shadow-xl hover:shadow-2xl transition flex items-center gap-2 cursor-pointer"
                           >
                             <span>{sliders[currentSlide].ctaText || 'Daftar SPMB'}</span>
                             <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -518,7 +518,7 @@ export default function HomePage() {
                         <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                           <a
                             href="#sambutan"
-                            className="px-5 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider backdrop-blur-md transition cursor-pointer inline-block"
+                            className="px-5 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-[11px] sm:text-xs backdrop-blur-md transition cursor-pointer inline-block"
                           >
                             Profil
                           </a>

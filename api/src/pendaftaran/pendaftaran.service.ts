@@ -579,6 +579,84 @@ export class PendaftaranService {
     }
 
     /**
+     * Cek Status Pendaftaran & Pemberkasan Siswa Secara Publik (Tanpa Login)
+     */
+    async cekStatusPublic(keyword: string) {
+        const clean = (keyword || '').trim();
+        if (!clean) {
+            throw new BadRequestException('Silakan masukkan NISN / NIS atau Nomor Registrasi Pendaftaran Anda');
+        }
+
+        const pendaftaran = await this.prisma.pendaftaran.findFirst({
+            where: {
+                OR: [
+                    { nisn: { equals: clean, mode: 'insensitive' } },
+                    { nomorPendaftaran: { equals: clean, mode: 'insensitive' } },
+                    { nik: { equals: clean, mode: 'insensitive' } },
+                ],
+            },
+            include: {
+                user: { select: { nama: true, email: true } },
+                dokumen: {
+                    select: {
+                        id: true,
+                        jenisDokumen: true,
+                        documentType: true,
+                        status: true,
+                        catatanVerifikasi: true,
+                        createdAt: true,
+                    },
+                },
+            },
+        });
+
+        if (!pendaftaran) {
+            return {
+                ditemukan: false,
+                message: `Data pendaftaran dengan NISN / Nomor Registrasi "${clean}" tidak ditemukan. Pastikan nomor yang diinputkan sudah benar.`,
+            };
+        }
+
+        const REQUIRED_TYPES = ['KK', 'KIA_KARTU_PELAJAR', 'SKL_IJAZAH', 'PAS_FOTO', 'AKTA'];
+        const uploadedTypes = new Set(pendaftaran.dokumen.map((d) => d.jenisDokumen));
+        const missingTypes = REQUIRED_TYPES.filter((t) => !uploadedTypes.has(t));
+
+        const docsSummary = {
+            totalDiunggah: pendaftaran.dokumen.length,
+            jumlahValid: pendaftaran.dokumen.filter((d) => d.status === 'VALID').length,
+            jumlahPending: pendaftaran.dokumen.filter((d) => d.status === 'PENDING').length,
+            jumlahInvalid: pendaftaran.dokumen.filter((d) => d.status === 'INVALID').length,
+            isLengkap: missingTypes.length === 0,
+            missingTypes,
+        };
+
+        return {
+            ditemukan: true,
+            nomorPendaftaran: pendaftaran.nomorPendaftaran || 'REG-PENDING',
+            namaLengkap: pendaftaran.namaLengkap || pendaftaran.user?.nama || 'Calon Siswa',
+            nisn: pendaftaran.nisn,
+            sekolahAsal: pendaftaran.sekolahAsal || '-',
+            jurusan: pendaftaran.jurusan,
+            createdAt: pendaftaran.createdAt,
+            statusPendaftaran: pendaftaran.status,
+            catatanVerifikasi: pendaftaran.catatanVerifikasi,
+            ruangUjian: pendaftaran.ruangUjian,
+            jadwalUjian: pendaftaran.jadwalUjian,
+            nilaiUjian: pendaftaran.nilaiUjian,
+            statusKelulusan: pendaftaran.statusKelulusan,
+            ringkasanBerkas: docsSummary,
+            dokumenList: pendaftaran.dokumen.map((doc) => ({
+                id: doc.id,
+                jenisDokumen: doc.jenisDokumen,
+                documentType: doc.documentType || doc.jenisDokumen,
+                status: doc.status,
+                catatanVerifikasi: doc.catatanVerifikasi,
+                createdAt: doc.createdAt,
+            })),
+        };
+    }
+
+    /**
      * Cek Kelulusan Siswa Secara Publik (by NISN atau Nomor Pendaftaran/Ujian)
      */
     async cekKelulusanPublic(keyword: string) {

@@ -220,7 +220,7 @@ export default function AgendaDetailPage({ params }: PageProps) {
                         <Calendar className="w-5 h-5" />
                       </div>
                       <div className="space-y-0.5">
-                        <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+                        <span className="text-[11px] font-semibold text-slate-400 block">
                           Tanggal Pelaksanaan
                         </span>
                         <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
@@ -234,7 +234,7 @@ export default function AgendaDetailPage({ params }: PageProps) {
                         <Clock className="w-5 h-5" />
                       </div>
                       <div className="space-y-0.5">
-                        <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+                        <span className="text-[11px] font-semibold text-slate-400 block">
                           Waktu
                         </span>
                         <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
@@ -248,7 +248,7 @@ export default function AgendaDetailPage({ params }: PageProps) {
                         <MapPin className="w-5 h-5" />
                       </div>
                       <div className="space-y-0.5">
-                        <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+                        <span className="text-[11px] font-semibold text-slate-400 block">
                           Lokasi Tempat
                         </span>
                         <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">

@@ -231,7 +231,7 @@ export default function BeritaDetailPage({ params }: PageProps) {
                 {/* Konten Artikel Utama (News Content Data) */}
                 <article className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 space-y-5 shadow-xs">
                   {berita.ringkasan && (
-                    <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border-l-4 border-emerald-600 text-xs sm:text-sm font-semibold text-emerald-900 dark:text-emerald-200 italic leading-relaxed">
+                    <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border-l-4 border-emerald-600 text-xs sm:text-sm font-semibold text-emerald-900 dark:text-emerald-200 leading-relaxed">
                       &ldquo;{berita.ringkasan}&rdquo;
                     </div>
                   )}

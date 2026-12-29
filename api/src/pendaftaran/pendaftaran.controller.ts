@@ -87,6 +87,12 @@ export class PendaftaranController {
         res.end(buffer);
     }
 
+    // Public: Cek Status Pendaftaran & Pemberkasan Tanpa Login (by NISN/NIS atau Nomor Registrasi)
+    @Get('cek-status')
+    async cekStatusPublic(@Query('keyword') keyword: string) {
+        return this.pendaftaranService.cekStatusPublic(keyword);
+    }
+
     // Public: Status SPMB (Buka/Tutup, Tahun Ajaran)
     @Get('status-sistem')
     async getStatusSistem() {

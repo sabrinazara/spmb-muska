@@ -263,9 +263,9 @@ export default function JurusanDetailPage({ params }: PageProps) {
                 </button>
                 <Link
                   href="/register"
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider inline-flex items-center gap-1.5 shadow-md shadow-emerald-600/20 transition"
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-md shadow-emerald-600/20 transition"
                 >
-                  <span>Daftar Jurusan Ini</span>
+                  <span>Daftar</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
@@ -410,7 +410,7 @@ export default function JurusanDetailPage({ params }: PageProps) {
                 {/* 2. DESKRIPSI & PROFIL PROGRAM */}
                 <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
                   <div className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
                       Tentang Program Keahlian
                     </span>
                     <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
@@ -430,7 +430,7 @@ export default function JurusanDetailPage({ params }: PageProps) {
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
                       <div className="text-xs text-slate-400">Daya Tampung Kursi</div>
-                      <div className="font-bold text-sm text-emerald-600 dark:text-emerald-400 font-mono">
+                      <div className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
                         {program.kuota} Siswa Baru
                       </div>
                     </div>
@@ -501,7 +501,7 @@ export default function JurusanDetailPage({ params }: PageProps) {
                 {/* 1. DAFTAR PROGRAM KEAHLIAN LAINNYA */}
                 <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-4 shadow-xs">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                       Jurusan Lainnya
                     </h3>
                     <Link

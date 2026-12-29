@@ -463,7 +463,6 @@ export default function LandingHeader({
                       <div>
                         <div className="font-bold text-xs text-slate-900 dark:text-white group-hover/item:text-emerald-600 dark:group-hover/item:text-emerald-400 flex items-center gap-1.5">
                           <span>Pengumuman</span>
-                          <span className="px-1.5 py-0.5 bg-emerald-600 text-[9px] text-white rounded-full font-bold">Online</span>
                         </div>
                         <div className="text-[10px] text-slate-400">Cek status kelulusan seleksi</div>
                       </div>
@@ -510,7 +509,7 @@ export default function LandingHeader({
                 <Link
                   href="/register"
                   onClick={handleAuthClick}
-                  className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-[11px] sm:text-xs tracking-wider shadow-md hover:shadow-lg transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-teal-600 hover:from-teal-500 hover:to-teal-500 text-white font-extrabold text-[11px] sm:text-xs tracking-wider shadow-md hover:shadow-lg transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <span>Daftar SPMB</span>
                 </Link>

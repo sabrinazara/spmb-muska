@@ -175,10 +175,6 @@ export default function GaleriDetailPage({ params }: PageProps) {
                     <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-xs">
                       {galeri.kategori || 'Galeri Dokumentasi'}
                     </span>
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>{allPhotos.length} Foto Dokumentasi</span>
-                    </span>
                   </div>
 
                   <button
@@ -287,8 +283,7 @@ export default function GaleriDetailPage({ params }: PageProps) {
               <div className="space-y-4 pt-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-emerald-600" />
-                    <span>Seluruh Foto Dalam Dokumentasi Ini ({allPhotos.length})</span>
+                    <span>Daftar Foto di Kegiatan Ini</span>
                   </h3>
                   <span className="text-xs text-slate-400">Klik foto untuk membuka tampilan detail</span>
                 </div>
@@ -312,7 +307,7 @@ export default function GaleriDetailPage({ params }: PageProps) {
                         className="w-full h-full object-cover"
                       />
                       <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold">
-                        #{idx + 1}
+                        Foto ke-{idx + 1}
                       </div>
                     </motion.div>
                   ))}
