@@ -128,13 +128,9 @@ export default function CekStatusPublikPage() {
             {/* Header / Navbar */}
             <LandingHeader activeMenu="informasi" profil={profil} />
 
-            <main className="flex-1 pt-28 sm:pt-36 pb-20 sm:pb-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full">
+            <main className="flex-1 pt-6 sm:pt-8 pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full">
                 {/* Hero / Header Section */}
-                <div className="text-center space-y-3 mb-8 sm:mb-12">
-                    <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-bold tracking-wide">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                        <span>Layanan Publik Online SPMB SMK Muska</span>
-                    </div>
+                <div className="text-center space-y-2.5 mb-6 sm:mb-8">
                     <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                         Cek Status Pendaftaran &amp; Pemberkasan
                     </h1>
@@ -236,7 +232,7 @@ export default function CekStatusPublikPage() {
                         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-lg space-y-5">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
                                 <div>
-                                    <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                                    <div className="text-xs font-bold text-slate-400">
                                         Data Calon Siswa Terdaftar
                                     </div>
                                     <h2 className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white mt-0.5">
@@ -266,7 +262,7 @@ export default function CekStatusPublikPage() {
                             {/* Grid Detail Siswa */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
                                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                                    <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                                    <span className="text-[10px] font-bold text-slate-400 block mb-1">
                                         No. Registrasi
                                     </span>
                                     <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">
@@ -275,7 +271,7 @@ export default function CekStatusPublikPage() {
                                 </div>
 
                                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                                    <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                                    <span className="text-[10px] font-bold text-slate-400 block mb-1">
                                         NISN Siswa
                                     </span>
                                     <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">
@@ -284,7 +280,7 @@ export default function CekStatusPublikPage() {
                                 </div>
 
                                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                                    <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                                    <span className="text-[10px] font-bold text-slate-400 block mb-1">
                                         Jurusan Pilihan
                                     </span>
                                     <span className="font-bold text-sm text-emerald-700 dark:text-emerald-400">
@@ -293,7 +289,7 @@ export default function CekStatusPublikPage() {
                                 </div>
 
                                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                                    <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                                    <span className="text-[10px] font-bold text-slate-400 block mb-1">
                                         Asal Sekolah
                                     </span>
                                     <span className="font-semibold text-sm text-slate-800 dark:text-slate-200 truncate block">
@@ -327,8 +323,8 @@ export default function CekStatusPublikPage() {
                                     </p>
                                 </div>
                                 <span className={`px-3 py-1 rounded-full text-xs font-bold border self-start sm:self-auto ${result.ringkasanBerkas?.isLengkap
-                                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                        : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                                     }`}>
                                     {result.ringkasanBerkas?.totalDiunggah || 0} / {REQUIRED_DOCS.length} Berkas Diunggah
                                 </span>
@@ -348,12 +344,12 @@ export default function CekStatusPublikPage() {
                                         <div
                                             key={docReq.key}
                                             className={`p-4 rounded-2xl border transition flex flex-col justify-between gap-3 ${uploaded
-                                                    ? uploaded.status === 'VALID'
-                                                        ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/80'
-                                                        : uploaded.status === 'INVALID'
-                                                            ? 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/80'
-                                                            : 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/80'
-                                                    : 'bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800'
+                                                ? uploaded.status === 'VALID'
+                                                    ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/80'
+                                                    : uploaded.status === 'INVALID'
+                                                        ? 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/80'
+                                                        : 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/80'
+                                                : 'bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800'
                                                 }`}
                                         >
                                             <div>
@@ -449,10 +445,10 @@ export default function CekStatusPublikPage() {
                                             Status Kelulusan Akhir
                                         </span>
                                         <span className={`font-bold ${result.statusKelulusan === 'LULUS'
-                                                ? 'text-emerald-600'
-                                                : result.statusKelulusan === 'TIDAK_LULUS'
-                                                    ? 'text-rose-600'
-                                                    : 'text-amber-600'
+                                            ? 'text-emerald-600'
+                                            : result.statusKelulusan === 'TIDAK_LULUS'
+                                                ? 'text-rose-600'
+                                                : 'text-amber-600'
                                             }`}>
                                             {result.statusKelulusan === 'LULUS'
                                                 ? 'LULUS (DITERIMA)'
